@@ -15,6 +15,7 @@ const NAV = [
   { href: "/about", key: "nav.about" },
   { href: "/contact", key: "nav.contact" },
   { href: "/reviews", key: "nav.reviews" },
+  { href: "/play", key: "nav.play" },
 ];
 
 export default function Header() {

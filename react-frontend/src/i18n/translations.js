@@ -204,6 +204,7 @@ export const translations = {
 
     // reviews
     "nav.reviews": "آراء عملائنا",
+    "nav.play": "العبي واكسبي",
     "reviews.eyebrow": "قالوا عننا",
     "reviews.title": "آراء عميلاتنا",
     "reviews.subtitle": "شوفي تجارب بنات زيك مع فساتين Styliiiish.",
@@ -942,6 +943,7 @@ export const translations = {
 
     // reviews
     "nav.reviews": "Reviews",
+    "nav.play": "Play & Win",
     "reviews.eyebrow": "What They Say",
     "reviews.title": "Customer Reviews",
     "reviews.subtitle": "See what customers like you think about Styliiiish.",
