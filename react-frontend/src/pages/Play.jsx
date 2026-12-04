@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { fetchProducts } from "../api/client";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { fetchProduct } from "../api/client";
 import { useLanguage } from "../context/LanguageContext";
 import "../styles/play.css";
 
@@ -139,6 +139,122 @@ function Puzzle({ dress, onSolved, ar }) {
   );
 }
 
+/*
+ * Try-on: drag a dress from the tray onto the mannequin; it grows as it gets closer and lands on her.
+ * The mannequin art lives in public/play/mq (body.webp bare, upper.png = head+neck shown under a dress);
+ * each dress has <id>-layer.webp (placed on the same 768x1344 canvas) and <id>-thumb.webp under TRYON.
+ */
+const MQ = "/play/mq"; // the mannequin (fixed art)
+// dress layers are made nightly on the VPS and uploaded to the site (wp-content/uploads/tryon, not in git)
+const TRYON = "/wp-content/uploads/tryon";
+const layerUrl = (d, kind) => `${TRYON}/${d.id}-${kind}.webp?v=${d.tryonV || 0}`;
+const mix = (a, b, t) => a + (b - a) * t;
+const ease = (t) => 1 - Math.pow(1 - t, 3);
+const animate = (ms, fn) =>
+  new Promise((res) => {
+    const t0 = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - t0) / ms);
+      fn(ease(t));
+      if (t < 1) requestAnimationFrame(step);
+      else res();
+    };
+    requestAnimationFrame(step);
+  });
+
+function TryOn({ dresses, worn, onWear, onUndress, ar }) {
+  const stageRef = useRef(null);
+  const [hot, setHot] = useState(false);
+  const [dragging, setDragging] = useState(null);
+
+  const startDrag = (e, dress) => {
+    e.preventDefault();
+    const item = e.currentTarget;
+    const sr = stageRef.current.getBoundingClientRect();
+    const hangY = sr.top + sr.height * 0.2; // shoulders
+    const ghost = new Image();
+    ghost.src = layerUrl(dress, "layer");
+    ghost.className = "to-ghost";
+    ghost.style.width = `${sr.width}px`;
+    document.body.appendChild(ghost);
+    const startY = e.clientY;
+    const minS = 0.16;
+    let s = minS;
+    let last = { x: e.clientX, y: e.clientY };
+    let isHot = false;
+    const place = (x, y) => {
+      last = { x, y };
+      const p = Math.max(0, Math.min(1, (startY - y) / Math.max(1, startY - hangY)));
+      s = mix(minS, 1, ease(p));
+      ghost.style.transform = `translate(${x - sr.width / 2}px, ${y - sr.height * 0.2}px) scale(${s})`;
+      isHot = p > 0.7;
+      setHot(isHot);
+    };
+    place(e.clientX, e.clientY);
+    setDragging(dress.id);
+    const move = (ev) => place(ev.clientX, ev.clientY);
+    const up = async () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      setHot(false);
+      const x0 = last.x - sr.width / 2;
+      const y0 = last.y - sr.height * 0.2;
+      const s0 = s;
+      if (isHot) {
+        await animate(280, (t) => {
+          ghost.style.transform = `translate(${mix(x0, sr.left, t)}px, ${mix(y0, sr.top, t)}px) scale(${mix(s0, 1, t)})`;
+        });
+        onWear(dress);
+        await animate(200, (t) => (ghost.style.opacity = String(1 - t)));
+      } else {
+        const ir = item.getBoundingClientRect();
+        await animate(300, (t) => {
+          ghost.style.transform = `translate(${mix(x0, ir.left + ir.width / 2 - sr.width / 2, t)}px, ${mix(y0, ir.top + ir.height / 2 - sr.height * 0.2, t)}px) scale(${mix(s0, 0.1, t)})`;
+          ghost.style.opacity = String(1 - t * 0.8);
+        });
+      }
+      ghost.remove();
+      setDragging(null);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
+  return (
+    <div className="to-wrap">
+      <div ref={stageRef} className={`to-stage${hot ? " hot" : ""}`}>
+        <div className="to-glow" />
+        <img src={`${MQ}/body.webp`} alt="" className="to-img" style={{ opacity: worn ? 0 : 1 }} />
+        <img src={`${MQ}/upper.png`} alt="" className="to-img" style={{ opacity: worn ? 1 : 0 }} />
+        {dresses.map((d) => (
+          <img key={d.id} src={layerUrl(d, "layer")} alt="" className={`to-img to-layer${worn?.id === d.id ? " on" : ""}`} />
+        ))}
+        {worn ? (
+          <button type="button" className="to-undress" onClick={onUndress}>
+            {ar ? "اقلعي الفستان" : "Take it off"}
+          </button>
+        ) : (
+          <p className="to-hint">{ar ? "اسحبي فستان من تحت وحطيه على المانيكان" : "Drag a dress onto the mannequin"}</p>
+        )}
+      </div>
+      <div className="to-tray">
+        {dresses.map((d) => (
+          <button
+            key={d.id}
+            type="button"
+            className={`to-item${worn?.id === d.id ? " on" : ""}`}
+            style={{ opacity: dragging === d.id ? 0.35 : 1 }}
+            onPointerDown={(e) => startDrag(e, d)}
+            title={d.name}
+          >
+            <img src={layerUrl(d, "thumb")} alt={d.name} draggable="false" />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Band({ dress, band }) {
   const image = dress?.image || dress?.image_thumb;
   const h = band.to - band.from;
@@ -213,17 +329,27 @@ export default function Play() {
   const [state, setState] = useState(loadState);
   const [dresses, setDresses] = useState([]);
   const [tab, setTab] = useState("puzzle");
-  const [current, setCurrent] = useState(null);
+  const [current, setCurrent] = useState(null); // the dress whose puzzle is open
+  const [worn, setWorn] = useState(null); // the dress on the mannequin
+  const puzzleRef = useRef(null);
 
+  // only dresses that already have a fitted try-on layer take part in the game
   useEffect(() => {
-    fetchProducts({ limit: 24 })
-      .then((list) => {
-        const withImg = list.filter((p) => p.image);
-        setDresses(withImg);
-        setCurrent((c) => c ?? withImg[0] ?? null);
-      })
+    fetch(`${TRYON}/manifest.json?t=${Date.now()}`)
+      .then((r) => r.json())
+      .then((m) => Promise.all(m.ids.map((id) => fetchProduct(id).then((p) => p && { ...p, tryonV: m.v }).catch(() => null))))
+      .then((list) => setDresses(list.filter((p) => p && p.image)))
       .catch(() => setDresses([]));
   }, []);
+
+  // the dress lands on the mannequin, then its puzzle (product photo) opens
+  const onWear = (dress) => {
+    setWorn(dress);
+    setTimeout(() => {
+      setCurrent(dress);
+      requestAnimationFrame(() => puzzleRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    }, 900);
+  };
 
   const save = (next) => {
     setState(next);
@@ -284,21 +410,18 @@ export default function Play() {
 
       {tab === "puzzle" && (
         <>
-          {current ? <Puzzle dress={current} onSolved={onSolved} ar={ar} /> : <p className="state-msg">{T("جاري التحميل...", "Loading...")}</p>}
-          <h3 className="play-h3">{T("اختاري فستان تاني", "Pick another dress")}</h3>
-          <div className="play-pick">
-            {dresses.map((d) => (
-              <button
-                key={d.id}
-                type="button"
-                className={current?.id === d.id ? "on" : ""}
-                style={{ backgroundImage: `url("${d.image_thumb || d.image}")` }}
-                onClick={() => setCurrent(d)}
-                title={d.name}
-              >
-                {state.wardrobe.some((w) => w.id === d.id) && <i>✓</i>}
-              </button>
-            ))}
+          {dresses.length ? (
+            <TryOn dresses={dresses} worn={worn} onWear={onWear} onUndress={() => setWorn(null)} ar={ar} />
+          ) : (
+            <p className="state-msg">{T("جاري التحميل...", "Loading...")}</p>
+          )}
+          <div ref={puzzleRef}>
+            {current && (
+              <>
+                <h3 className="play-h3">{T("جمّعي صورة الفستان واكسبي نقط", "Put the dress photo back together to earn points")}</h3>
+                <Puzzle dress={current} onSolved={onSolved} ar={ar} />
+              </>
+            )}
           </div>
         </>
       )}
