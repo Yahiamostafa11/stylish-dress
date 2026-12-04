@@ -33,6 +33,7 @@ import CookiePolicy from "./pages/CookiePolicy";
 import MarketplacePolicy from "./pages/MarketplacePolicy";
 import Faq from "./pages/Faq";
 import Reviews from "./pages/Reviews";
+import Play from "./pages/Play";
 
 export default function App() {
   return (
@@ -69,6 +70,8 @@ export default function App() {
         <Route path="/cookie-policy" element={<CookiePolicy />} />
         <Route path="/marketplace-policy" element={<MarketplacePolicy />} />
         <Route path="/faq" element={<Faq />} />
+        {/* prototype: dress puzzle + studio (not linked yet) */}
+        <Route path="/play" element={<Play />} />
       </Routes>
       <Footer />
       <TipsWidget />

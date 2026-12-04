@@ -1,0 +1,61 @@
+/* Prototype: dress puzzle + wardrobe + studio (pages/Play.jsx) */
+.play-points{display:flex;align-items:baseline;justify-content:center;gap:10px;flex-wrap:wrap;margin:-4px auto 18px;
+  font-size:14px;color:var(--ink-700)}
+.play-points b{font-size:28px;color:var(--rose-600)}
+.play-points span{color:var(--muted-500);font-size:13px}
+
+.play-tabs{display:flex;justify-content:center;gap:8px;margin-bottom:24px;flex-wrap:wrap}
+.play-tabs button{height:38px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:#fff;
+  color:var(--ink-700);font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+.play-tabs button.on{background:var(--rose-600);border-color:var(--rose-600);color:#fff}
+
+.pz-wrap{display:grid;grid-template-columns:220px minmax(0,460px);gap:28px;justify-content:center;align-items:start}
+.pz-side{display:flex;flex-direction:column;gap:10px}
+.pz-ref{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:var(--r-md);border:1px solid var(--line)}
+.pz-name{font-size:13px;color:var(--ink-700);margin:0;line-height:1.5}
+.pz-levels{display:flex;flex-direction:column;gap:6px}
+.pz-levels button{height:34px;border-radius:var(--r-sm);border:1px solid var(--line);background:#fff;font:inherit;font-size:12.5px;cursor:pointer}
+.pz-levels button.on{border-color:var(--rose-600);color:var(--rose-600);font-weight:700}
+.pz-stats{margin:0;font-size:13px}
+.pz-link{background:none;border:0;color:var(--rose-600);font:inherit;font-size:13px;cursor:pointer;padding:0;text-align:start}
+
+.pz-board{position:relative;display:grid;gap:3px;aspect-ratio:3/4;width:100%;background:var(--line);
+  border-radius:var(--r-md);overflow:hidden;padding:3px;user-select:none}
+.pz-piece{cursor:pointer;background-repeat:no-repeat;border-radius:4px;transition:transform .12s ease,box-shadow .12s ease}
+.pz-piece:hover{transform:scale(.97)}
+.pz-piece.picked{box-shadow:inset 0 0 0 3px var(--rose-600);transform:scale(.94)}
+.pz-piece.solved{border-radius:0;cursor:default}
+.pz-board:has(.solved){gap:0;padding:0}
+.pz-win{position:absolute;inset:auto 12px 12px 12px;background:rgba(255,255,255,.94);border-radius:var(--r-md);padding:14px;
+  display:flex;flex-direction:column;gap:4px;text-align:center;font-size:13px;box-shadow:var(--shadow)}
+.pz-win strong{font-size:18px;color:var(--rose-600)}
+
+.play-h3{text-align:center;margin:34px 0 12px;font-size:16px}
+.play-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:10px}
+.play-pick > button{position:relative;aspect-ratio:3/4;border-radius:var(--r-sm);border:2px solid transparent;
+  background:center/cover no-repeat var(--rose-100);cursor:pointer}
+.play-pick > button.on{border-color:var(--rose-600)}
+.play-pick > button i{position:absolute;top:4px;inset-inline-end:4px;background:var(--mint-700);color:#fff;
+  width:20px;height:20px;border-radius:50%;font-size:11px;font-style:normal;display:grid;place-items:center}
+.play-pick.big{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.wr-card{display:flex;flex-direction:column;gap:6px;font-size:12.5px}
+.wr-card div{aspect-ratio:3/4;border-radius:var(--r-md);background:center/cover no-repeat var(--rose-100)}
+
+.st-wrap{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:28px;align-items:start}
+.st-canvas{aspect-ratio:3/4;border-radius:var(--r-lg);overflow:hidden;background:var(--rose-100);display:flex;flex-direction:column}
+.st-band{position:relative;overflow:hidden}
+.st-band + .st-band{border-top:1px dashed rgba(255,255,255,.7)}
+.st-band-img{position:absolute;left:0;width:100%;background:center/cover no-repeat}
+.st-controls{display:flex;flex-direction:column;gap:16px}
+.st-row > span{display:block;font-size:13px;font-weight:700;margin-bottom:6px}
+.st-strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.st-strip button{flex:0 0 58px;height:76px;border-radius:var(--r-sm);border:2px solid transparent;
+  background:center/cover no-repeat var(--rose-100);cursor:pointer}
+.st-strip button.on{border-color:var(--rose-600)}
+.st-note{font-size:12.5px;color:var(--muted-500);margin:0}
+
+@media (max-width:760px){
+  .pz-wrap,.st-wrap{grid-template-columns:1fr}
+  .pz-side{display:grid;grid-template-columns:90px 1fr;align-items:start}
+  .pz-ref{grid-row:span 4}
+}
