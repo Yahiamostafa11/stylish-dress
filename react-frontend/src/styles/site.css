@@ -416,7 +416,14 @@ nav.main a.on{color:var(--rose-600);font-weight:600;border-bottom:2px solid var(
 @media (max-width:860px){
   .bar{height:auto;flex-wrap:wrap;gap:14px;padding-block:14px}
   .search{order:3;flex:1 1 100%}
-  nav.main{order:4;flex:1 1 100%;flex-wrap:wrap;gap:14px;margin-inline-start:0}
+  /* phone/tablet: one row that slides sideways instead of wrapping onto two lines */
+  nav.main{order:4;flex:1 1 100%;min-width:0;flex-wrap:nowrap;gap:18px;margin-inline-start:0;
+    overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;
+    -webkit-mask-image:linear-gradient(to left,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%);
+            mask-image:linear-gradient(to left,transparent 0,#000 18px,#000 calc(100% - 18px),transparent 100%);
+    padding-inline:6px}
+  nav.main::-webkit-scrollbar{display:none}
+  nav.main a{scroll-snap-align:start;flex:0 0 auto}
   .icons{margin-inline-start:auto}
   .hero{grid-template-columns:1fr;min-height:0}
   .hero-main{min-height:0;display:flex;flex-direction:column}

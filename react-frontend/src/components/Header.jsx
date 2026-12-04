@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useFavorites } from "../context/FavoritesContext";
 import { useCart } from "../context/CartContext";
@@ -28,6 +28,29 @@ export default function Header() {
   const [search, setSearch] = useState("");
   // The owner / managers sign in through WordPress (My Account); when that session exists show a shortcut to their dashboard.
   const [isManager, setIsManager] = useState(false);
+  const navRef = useRef(null);
+  const navReady = useRef(false); // first load: jump, later page changes: slide
+
+  // on phones the menu is a sideways slider: bring the current page's link into view
+  useEffect(() => {
+    let cancelled = false;
+    const center = () => {
+      const nav = navRef.current;
+      const on = nav?.querySelector("a.on");
+      if (cancelled || !nav || !on || nav.scrollWidth <= nav.clientWidth) return;
+      const n = nav.getBoundingClientRect();
+      const a = on.getBoundingClientRect();
+      nav.scrollBy({ left: a.left + a.width / 2 - (n.left + n.width / 2), behavior: navReady.current ? "smooth" : "auto" });
+      navReady.current = true;
+    };
+    // now, and again once the web font has loaded (link widths change with it)
+    const t = setTimeout(center, 0);
+    document.fonts?.ready.then(center);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [pathname, lang]); // lang too: switching ar/en flips the direction and resets the scroll
 
   useEffect(() => {
     let cancelled = false;
@@ -69,7 +92,7 @@ export default function Header() {
           />
         </form>
 
-        <nav className="main">
+        <nav className="main" ref={navRef}>
           {NAV.map((item) => (
             <Link key={item.href} to={item.href} className={pathname === item.href ? "on" : ""}>
               {t(item.key)}
