@@ -41,3 +41,11 @@ add_filter('woocommerce_available_payment_gateways', function ($gateways) {
 
     return $gateways;
 }, 999);
+
+// The embedded form's script would still load here and hide/disable the "Pay for order" button.
+add_action('wp_enqueue_scripts', function () {
+    if (styliiiish_is_order_pay_request()) {
+        wp_dequeue_script('paymob-pixel-checkout');
+        wp_deregister_script('paymob-pixel-checkout');
+    }
+}, 100);
