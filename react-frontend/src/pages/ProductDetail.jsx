@@ -4,11 +4,13 @@ import { fetchProduct } from "../api/client";
 import { useFavorites } from "../context/FavoritesContext";
 import { useLanguage } from "../context/LanguageContext";
 import DressGlyph from "../components/DressGlyph";
+import { useCurrency, CurrencyButton } from "../context/CurrencyContext";
 
 export default function ProductDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { t, lang } = useLanguage();
+  const cur = useCurrency();
   const { isFavorite, toggleFavorite } = useFavorites();
 
   const [product, setProduct] = useState(null);
@@ -94,7 +96,7 @@ export default function ProductDetail() {
                   className={`offer-opt${selectedOffer?.slug === o.slug ? " on" : ""}${o.in_stock ? "" : " out"}`}
                   onClick={() => setOfferSlug(o.slug)}
                 >
-                  <span className="offer-price">{o.price} {t("amnahi.currency")}</span>
+                  <span className="offer-price">{cur.show(o.price)}</span>
                   <span className="offer-label">({o.label})</span>
                   {!o.in_stock && <i>{t("measurements.outOfStock")}</i>}
                 </button>
@@ -103,15 +105,19 @@ export default function ProductDetail() {
           ) : (
             <p style={{ display: "flex", alignItems: "baseline", gap: 10, margin: "0 0 16px" }}>
               <strong style={{ fontSize: 22, fontWeight: 700, color: "var(--rose-600)" }}>
-                {product.price} {t("amnahi.currency")}
+                {cur.show(product.price)}
               </strong>
               {product.on_sale && product.regular_price != null && (
                 <span style={{ fontSize: 14, color: "var(--muted-500)", textDecoration: "line-through" }}>
-                  {product.regular_price} {t("amnahi.currency")}
+                  {cur.show(product.regular_price)}
                 </span>
               )}
             </p>
           )}
+          <div className="cur-line">
+            <CurrencyButton />
+            <span>{cur.isForeign ? `${t("currency.approx")} · ${cur.egp(selectedOffer?.price ?? product.price)}` : t("currency.chargedIn")}</span>
+          </div>
 
           <p className="page-sub" style={{ textAlign: "start", marginBottom: 24 }}>
             {product.description || product.short_description}

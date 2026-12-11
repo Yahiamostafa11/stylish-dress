@@ -2,11 +2,11 @@ import { Link, useNavigate } from "react-router-dom";
 import DressGlyph from "./DressGlyph";
 import { useFavorites } from "../context/FavoritesContext";
 import { useLanguage } from "../context/LanguageContext";
+import { useCurrency } from "../context/CurrencyContext";
 
 const FALLBACK_GRADIENT = "linear-gradient(200deg,#EFE2E6,#DCCCD4)";
 
 const kindOf = (slug = "") => (slug.startsWith("rent") ? "rent" : slug.startsWith("new") ? "new" : "used");
-const fmt = (n) => Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
 
 // One price per kind of offer (rent / new / used): the list API sends {kind, price}, the detail API
 // (used by the wishlist) sends {slug, price, ...} — accept both. Rent first, then cheapest up.
@@ -24,6 +24,7 @@ function priceChips(product) {
 export default function ProductCard({ product }) {
   const navigate = useNavigate();
   const { t } = useLanguage();
+  const cur = useCurrency();
   const { isFavorite, toggleFavorite } = useFavorites();
   const favored = isFavorite(product.id);
   const goToProduct = () => navigate(`/product/${product.id}`);
@@ -69,15 +70,15 @@ export default function ProductCard({ product }) {
             {chips.length > 0 ? (
               chips.map((o) => (
                 <span key={o.kind} className={`p-price p-${o.kind}`}>
-                  <b>{fmt(o.price)}</b>
-                  <small>{t("amnahi.currency")}</small>
+                  <b>{cur.isForeign ? "≈ " : ""}{cur.number(o.price)}</b>
+                  <small>{cur.unit}</small>
                   <em>{t(`offer.${o.kind}`)}</em>
                 </span>
               ))
             ) : (
               <span className="p-price p-plain">
-                <b>{fmt(product.price)}</b>
-                <small>{t("amnahi.currency")}</small>
+                <b>{cur.isForeign ? "≈ " : ""}{cur.number(product.price)}</b>
+                <small>{cur.unit}</small>
               </span>
             )}
           </div>

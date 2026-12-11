@@ -7,11 +7,13 @@ import { FavoritesProvider } from "./context/FavoritesContext.jsx";
 import { AuthProvider } from "./context/AuthContext.jsx";
 import { LanguageProvider } from "./context/LanguageContext.jsx";
 import { CartProvider } from "./context/CartContext.jsx";
+import { CurrencyProvider } from "./context/CurrencyContext.jsx";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <BrowserRouter>
       <LanguageProvider>
+        <CurrencyProvider>
         <AuthProvider>
           <FavoritesProvider>
             <CartProvider>
@@ -19,6 +21,7 @@ createRoot(document.getElementById("root")).render(
             </CartProvider>
           </FavoritesProvider>
         </AuthProvider>
+        </CurrencyProvider>
       </LanguageProvider>
     </BrowserRouter>
   </StrictMode>

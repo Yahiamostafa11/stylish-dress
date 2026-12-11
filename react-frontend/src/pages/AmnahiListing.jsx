@@ -4,12 +4,14 @@ import { fetchAmnahiListing, expressInterest } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import DressGlyph from "../components/DressGlyph";
+import { useCurrency } from "../context/CurrencyContext";
 
 export default function AmnahiListing() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { isAuthed, user } = useAuth();
   const { t } = useLanguage();
+  const cur = useCurrency();
 
   const [listing, setListing] = useState(null);
   const [status, setStatus] = useState("loading");
@@ -102,7 +104,7 @@ export default function AmnahiListing() {
           <span className="story-eyebrow">{listing.dress_type || t("amnahi.eyebrow")}</span>
           <h1 style={{ fontSize: 26, color: "var(--ink-900)", margin: "6px 0 10px" }}>{listing.name}</h1>
           <p style={{ fontSize: 20, fontWeight: 700, color: "var(--rose-600)", margin: "0 0 14px" }}>
-            {listing.price ? `${listing.price} ${t("amnahi.currency")}` : t("amnahi.priceOnContact")}
+            {listing.price ? cur.show(listing.price) : t("amnahi.priceOnContact")}
           </p>
           <p className="page-sub" style={{ textAlign: "start", marginBottom: 20 }}>{listing.description}</p>
           <p style={{ fontSize: 12.5, color: "var(--muted-500)", marginBottom: 20 }}>

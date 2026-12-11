@@ -90,6 +90,10 @@ export function fetchProduct(id) {
   return get(`/products/${id}`).then((r) => r.data);
 }
 
+export function fetchCurrencyRates() {
+  return get("/currency-rates");
+}
+
 export function fetchCategories() {
   return get("/categories").then((r) => r.data);
 }

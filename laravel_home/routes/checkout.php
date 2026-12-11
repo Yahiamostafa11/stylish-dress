@@ -3,6 +3,7 @@
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 
@@ -74,6 +75,16 @@ Route::post('/api/checkout', function (Request $request) use ($checkoutCors, $am
     $signedIn = $amnahiAuthUser($request);
     if ($signedIn) {
         $payload['customer_id'] = (int) $signedIn->ID;
+    }
+
+    // The currency she was shown prices in (display only; payment is always EGP). The rate comes from
+    // our own cached rates, never from the browser, so the order/invoice records what she actually saw.
+    $displayCurrency = strtoupper(trim((string) $request->input('display_currency', '')));
+    $fx = Cache::get('fx-rates-egp') ?: Cache::get('fx-rates-egp-last');
+    if (preg_match('/^[A-Z]{3}$/', $displayCurrency) && $displayCurrency !== 'EGP' && isset($fx['rates'][$displayCurrency])) {
+        $payload['display_currency'] = $displayCurrency;
+        $payload['display_rate'] = (float) $fx['rates'][$displayCurrency];
+        $payload['display_rate_time'] = (int) ($fx['updated'] ?? time());
     }
 
     $response = Http::withHeaders(['X-Bridge-Secret' => $bridgeSecret])

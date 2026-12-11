@@ -159,6 +159,15 @@ try {
         }
     }
 
+    // Display currency (prices shown to her in another currency; the charge is EGP). Set by Laravel from our own rates.
+    $displayCurrency = isset($payload['display_currency']) ? strtoupper((string) $payload['display_currency']) : '';
+    $displayRate = isset($payload['display_rate']) ? (float) $payload['display_rate'] : 0;
+    if (preg_match('/^[A-Z]{3}$/', $displayCurrency) && $displayRate > 0) {
+        $order->update_meta_data('_sty_display_currency', $displayCurrency);
+        $order->update_meta_data('_sty_display_rate', $displayRate); // 1 EGP = rate × currency
+        $order->update_meta_data('_sty_display_rate_time', (int) ($payload['display_rate_time'] ?? time()));
+    }
+
     $order->set_created_via('styliiiish-react-checkout');
     $order->calculate_totals();
     $order->set_status('pending');

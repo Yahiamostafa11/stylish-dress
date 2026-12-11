@@ -1,9 +1,11 @@
 import { Link } from "react-router-dom";
 import DressGlyph from "./DressGlyph";
 import { useLanguage } from "../context/LanguageContext";
+import { useCurrency } from "../context/CurrencyContext";
 
 export default function AmnahiCard({ listing }) {
   const { t } = useLanguage();
+  const cur = useCurrency();
 
   return (
     <article className="p">
@@ -19,7 +21,7 @@ export default function AmnahiCard({ listing }) {
         <p>{t("amnahi.from")} {listing.seller_name || t("amnahi.defaultSeller")}</p>
         <div className="p-row">
           <strong style={{ color: "var(--rose-600)", fontSize: 14 }}>
-            {listing.price ? `${listing.price} ${t("amnahi.currency")}` : ""}
+            {listing.price ? cur.show(listing.price) : ""}
           </strong>
           <Link className="link-btn" to={`/amnahi/${listing.id}`}>{t("product.viewDetails")}</Link>
         </div>

@@ -5886,6 +5886,36 @@ Route::get('/api/sizes', function (Request $request) use ($apiCors) {
 // that would drift stale as prices change. Same base filters as /api/products
 // (published, non-امنحي) so the buckets only reflect products a shopper could
 // actually land on.
+// Exchange rates from EGP, for showing prices in the visitor's currency (display only: payment is in EGP).
+// Refreshed every 12 hours; if the source is down, the last good copy is served.
+Route::get('/api/currency-rates', function () use ($apiCors) {
+    $data = Cache::remember('fx-rates-egp', 43200, function () {
+        try {
+            $r = Http::timeout(8)->get('https://open.er-api.com/v6/latest/EGP');
+            $j = $r->ok() ? $r->json() : null;
+            if (($j['result'] ?? '') === 'success' && is_array($j['rates'] ?? null)) {
+                $rates = [];
+                foreach ($j['rates'] as $code => $v) {
+                    if (preg_match('/^[A-Z]{3}$/', (string) $code) && is_numeric($v) && $v > 0) {
+                        $rates[$code] = (float) $v;
+                    }
+                }
+                $fresh = ['base' => 'EGP', 'updated' => (int) ($j['time_last_update_unix'] ?? time()), 'rates' => $rates];
+                Cache::forever('fx-rates-egp-last', $fresh);
+                return $fresh;
+            }
+        } catch (\Throwable $e) {
+            // fall through to the last good copy
+        }
+        return Cache::get('fx-rates-egp-last');
+    });
+    if (! $data) {
+        Cache::forget('fx-rates-egp');
+        return $apiCors(response()->json(['base' => 'EGP', 'updated' => null, 'rates' => ['EGP' => 1]]));
+    }
+    return $apiCors(response()->json($data)->header('Cache-Control', 'public, max-age=3600'));
+});
+
 Route::get('/api/price-range', function (Request $request) use ($apiCors) {
     $prices = DB::table('wp_posts as p')
         ->join('wp_postmeta as price', fn ($j) => $j->on('p.ID', '=', 'price.post_id')->where('price.meta_key', '_price'))

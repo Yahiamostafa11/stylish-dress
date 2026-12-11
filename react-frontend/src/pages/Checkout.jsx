@@ -1,13 +1,17 @@
 import { useState } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { submitCheckout } from "../api/client";
 import { useCart } from "../context/CartContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useAuth } from "../context/AuthContext";
+import { useCurrency, CurrencyButton } from "../context/CurrencyContext";
 
 export default function Checkout() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const cur = useCurrency();
+  const navigate = useNavigate();
   const { items, subtotal, clearCart } = useCart();
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const { user } = useAuth();
 
   const [form, setForm] = useState({
@@ -37,8 +41,18 @@ export default function Checkout() {
     );
   }
 
-  const handleSubmit = async (e) => {
+  // Prices shown in another currency: she confirms the card is charged in EGP before anything is created.
+  const handleSubmit = (e) => {
     e.preventDefault();
+    if (cur.isForeign) {
+      setConfirmOpen(true);
+      return;
+    }
+    placeOrder();
+  };
+
+  const placeOrder = async () => {
+    setConfirmOpen(false);
     setStatus("placing");
     setError("");
     try {
@@ -52,6 +66,7 @@ export default function Checkout() {
           custom_size: item.sizeType === "custom" ? true : undefined,
           notes: item.notes ?? undefined,
         })),
+        display_currency: cur.isForeign ? cur.currency : undefined,
       });
       if (!result.pay_url) {
         throw new Error("no pay_url");
@@ -130,15 +145,54 @@ export default function Checkout() {
           {items.map((item) => (
             <div className="checkout-summary-row" key={item.cartItemId}>
               <span>{item.name} × {item.quantity}</span>
-              <strong>{((item.price || 0) * item.quantity).toFixed(0)} {t("amnahi.currency")}</strong>
+              <strong>
+                {cur.egp((item.price || 0) * item.quantity)}
+                {cur.isForeign && <small className="cur-approx">{cur.show((item.price || 0) * item.quantity)}</small>}
+              </strong>
             </div>
           ))}
           <div className="checkout-summary-row checkout-summary-total">
-            <span>{t("cart.subtotal")}</span>
-            <strong>{subtotal.toFixed(0)} {t("amnahi.currency")}</strong>
+            <span>{t("currency.totalCharged")}</span>
+            <strong>
+              {cur.egp(subtotal)}
+              {cur.isForeign && <small className="cur-approx">{cur.show(subtotal)}</small>}
+            </strong>
           </div>
+          <div className="cur-line">
+            <CurrencyButton />
+            <span>{t("currency.chargedIn")}</span>
+          </div>
+          {cur.isForeign && cur.updated && (
+            <p className="cur-rate">
+              {t("currency.rateLine")
+                .replace("{cur}", cur.currency)
+                .replace("{rate}", (1 / cur.rate).toLocaleString("en-US", { maximumFractionDigits: 4 }))
+                .replace("{date}", new Date(cur.updated * 1000).toLocaleDateString(lang === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { day: "numeric", month: "short", year: "numeric" }))}
+            </p>
+          )}
         </aside>
       </div>
+
+      {confirmOpen && (
+        <div className="cur-overlay" onMouseDown={(e) => e.target === e.currentTarget && setConfirmOpen(false)}>
+          <div className="cur-dialog cur-confirm" role="alertdialog" aria-modal="true" aria-labelledby="cur-confirm-title">
+            <h3 id="cur-confirm-title">{t("currency.confirmTitle")}</h3>
+            <p className="cur-confirm-body">
+              {t("currency.confirmBody").replace("{approx}", cur.show(subtotal).replace("≈ ", "")).replace("{egp}", cur.egp(subtotal))}
+            </p>
+            <div className="cur-confirm-sum">
+              <div><span>{t("currency.totalCharged")}</span><strong>{cur.egp(subtotal)}</strong></div>
+              <div><span>{cur.currency}</span><strong>{cur.show(subtotal)}</strong></div>
+            </div>
+            <p className="cur-confirm-bank">{t("currency.confirmBank")}</p>
+            <p className="cur-confirm-q">{t("currency.confirmQuestion")}</p>
+            <div className="cur-confirm-actions">
+              <button type="button" className="btn btn-rose" onClick={placeOrder} autoFocus>{t("currency.confirmContinue")}</button>
+              <button type="button" className="btn btn-outline" onClick={() => { setConfirmOpen(false); navigate(-1); }}>{t("currency.confirmBack")}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

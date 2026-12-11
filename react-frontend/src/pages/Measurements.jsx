@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { fetchProduct } from "../api/client";
 import { useLanguage } from "../context/LanguageContext";
 import { useCart } from "../context/CartContext";
+import { useCurrency } from "../context/CurrencyContext";
 
 const FIELD_KEYS = [
   { key: "chest", labelKey: "measurements.field.chest", value: "96" },
@@ -22,6 +23,7 @@ const STEP_KEYS = ["measurements.step1", "measurements.step2", "measurements.ste
 
 export default function Measurements() {
   const { t } = useLanguage();
+  const cur = useCurrency();
   const navigate = useNavigate();
   const { addItem } = useCart();
   const { productId } = useParams();
@@ -137,7 +139,7 @@ export default function Measurements() {
             <p>{product.short_description || product.description?.slice(0, 80)}</p>
             {offer && (
               <p className="offer-picked">
-                <b>{offer.price} {t("amnahi.currency")}</b> ({offer.label})
+                <b>{cur.show(offer.price)}</b> ({offer.label})
               </p>
             )}
             <span className="tag" style={{ position: "static", display: "inline-block" }}>{t("measurements.onSale")}</span>

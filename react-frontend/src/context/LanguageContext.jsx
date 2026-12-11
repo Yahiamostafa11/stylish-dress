@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { translations } from "../i18n/translations";
+import { getGeo } from "../lib/geo";
 
 const LanguageContext = createContext(null);
 const LANG_KEY = "styliiiish_lang";
@@ -42,16 +43,11 @@ export function LanguageProvider({ children }) {
     if (readStoredLang()) return; // manual/previous choice always wins
 
     let cancelled = false;
-    fetch("https://ipapi.co/json/")
-      .then((res) => res.json())
-      .then((data) => {
-        if (cancelled) return;
-        const code = String(data?.country_code || "").toUpperCase();
-        setLangState(ARABIC_COUNTRY_CODES.has(code) ? "ar" : "en");
-      })
-      .catch(() => {
-        if (!cancelled) setLangState(detectFromBrowser());
-      });
+    getGeo().then((data) => {
+      if (cancelled) return;
+      const code = String(data?.country_code || "").toUpperCase();
+      setLangState(code ? (ARABIC_COUNTRY_CODES.has(code) ? "ar" : "en") : detectFromBrowser());
+    });
 
     return () => {
       cancelled = true;

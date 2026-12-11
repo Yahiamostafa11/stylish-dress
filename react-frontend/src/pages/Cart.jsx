@@ -1,9 +1,11 @@
 import { Link } from "react-router-dom";
 import { useCart } from "../context/CartContext";
 import { useLanguage } from "../context/LanguageContext";
+import { useCurrency } from "../context/CurrencyContext";
 
 export default function Cart() {
   const { t } = useLanguage();
+  const cur = useCurrency();
   const { items, removeItem, updateQuantity, subtotal } = useCart();
 
   return (
@@ -34,7 +36,7 @@ export default function Cart() {
                   </p>
                 )}
                 {item.price != null && (
-                  <strong className="cart-item-price">{item.price} {t("amnahi.currency")}</strong>
+                  <strong className="cart-item-price">{cur.show(item.price)}</strong>
                 )}
               </div>
               <div className="cart-qty">
@@ -50,7 +52,7 @@ export default function Cart() {
 
           <div className="cart-summary">
             <span>{t("cart.subtotal")}</span>
-            <strong>{subtotal.toFixed(0)} {t("amnahi.currency")}</strong>
+            <strong>{cur.show(subtotal)}</strong>
           </div>
 
           <Link className="btn btn-rose" style={{ width: "100%" }} to="/checkout">
