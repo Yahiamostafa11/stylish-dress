@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { fetchProduct } from "../api/client";
+import { fetchProducts } from "../api/client";
 import { useLanguage } from "../context/LanguageContext";
 import "../styles/play.css";
 
@@ -368,8 +368,14 @@ export default function Play() {
   useEffect(() => {
     fetch(`${TRYON}/manifest.json?t=${Date.now()}`)
       .then((r) => r.json())
-      .then((m) => Promise.all(m.ids.map((id) => fetchProduct(id).then((p) => p && { ...p, tryonV: m.v }).catch(() => null))))
-      .then((list) => setDresses(list.filter((p) => p && p.image)))
+      .then((m) =>
+        fetchProducts({ ids: m.ids, limit: 100 }).then((rows) => {
+          // keep the manifest's order; the list only has published, visible products
+          const byId = new Map(rows.map((p) => [Number(p.id), p]));
+          return m.ids.map((id) => byId.get(Number(id))).filter((p) => p && p.image).map((p) => ({ ...p, tryonV: m.v }));
+        }),
+      )
+      .then(setDresses)
       .catch(() => setDresses([]));
   }, []);
 

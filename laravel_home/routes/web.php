@@ -5699,6 +5699,13 @@ Route::get('/api/products', function (Request $request) use ($apiCors, $apiWpBas
         });
     }
 
+    // ?ids=1,2,3 – exactly these products, in one request (the /play game loads all its dresses this way;
+    // one request per dress used up the host's database connections).
+    $onlyIds = array_slice(array_values(array_unique(array_filter(array_map('intval', explode(',', (string) $request->query('ids', '')))))), 0, 100);
+    if ($onlyIds) {
+        $query->whereIn('p.ID', $onlyIds);
+    }
+
     // ?offer=rent|new|used – only dresses that can be got that way (Rent page, Marketplace page).
     $offer = strtolower(trim((string) $request->query('offer', '')));
     if (in_array($offer, ['rent', 'new', 'used'], true)) {

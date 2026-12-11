@@ -64,8 +64,9 @@ function postForm(path, formData, { auth = false } = {}) {
 // ---- catalog ----
 
 // With `page` it returns { items, meta } (meta.has_more tells whether another page exists); without it, just the list.
-export function fetchProducts({ search = "", category = "", size = "", minPrice = "", maxPrice = "", limit = 40, page = 0, offer = "" } = {}) {
+export function fetchProducts({ search = "", category = "", size = "", minPrice = "", maxPrice = "", limit = 40, page = 0, offer = "", ids = null } = {}) {
   const params = new URLSearchParams();
+  if (ids?.length) params.set("ids", ids.join(","));
   if (offer) params.set("offer", offer);
   if (search) params.set("search", search);
   if (category) params.set("category", category);

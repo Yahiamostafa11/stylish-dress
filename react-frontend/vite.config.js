@@ -5,7 +5,11 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   server: {
-    // try-on dress layers are made nightly on the VPS and uploaded to the live site; in dev read them from there
-    proxy: { '/wp-content/uploads/tryon': { target: 'https://styliiiish.com', changeOrigin: true } },
+    // Dev talks to the live site through this proxy (same origin for the browser): the live API only
+    // accepts browser calls from styliiiish.com (CORS). Try-on layers are made nightly on the VPS and live there too.
+    proxy: {
+      '/api': { target: 'https://styliiiish.com', changeOrigin: true },
+      '/wp-content/uploads/tryon': { target: 'https://styliiiish.com', changeOrigin: true },
+    },
   },
 })
