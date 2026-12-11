@@ -45,11 +45,11 @@ function PasswordCard() {
       </div>
       <div className="field" style={{ marginBottom: 14 }}>
         <label><i>*</i>{t("reset.newPassword")}</label>
-        <PasswordField required minLength={6} value={form.next} onChange={(e) => setField("next", e.target.value)} />
+        <PasswordField required minLength={8} value={form.next} onChange={(e) => setField("next", e.target.value)} />
       </div>
       <div className="field" style={{ marginBottom: 6 }}>
         <label><i>*</i>{t("reset.confirm")}</label>
-        <PasswordField required minLength={6} value={form.confirm} onChange={(e) => setField("confirm", e.target.value)} />
+        <PasswordField required minLength={8} value={form.confirm} onChange={(e) => setField("confirm", e.target.value)} />
       </div>
       {msg && <p style={msgStyle(msg.ok)}>{msg.text}</p>}
       <button className="btn btn-rose" style={{ width: "100%", marginTop: 8 }} type="submit" disabled={busy}>

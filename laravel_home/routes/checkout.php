@@ -1,7 +1,9 @@
 <?php
 
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -27,11 +29,19 @@ $checkoutCors = function ($response) {
         ->header('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 };
 
+// Every order sends a WhatsApp message to the phone typed in the form, so unlimited orders would mean
+// spam (and cost). Per IP: 5 a minute, 20 an hour. Per phone number: 6 an hour.
+RateLimiter::for('checkout', fn (Request $r) => [
+    Limit::perMinute(5)->by('checkout-ip|' . $r->ip()),
+    Limit::perHour(20)->by('checkout-ip-h|' . $r->ip()),
+    Limit::perHour(6)->by('checkout-phone|' . preg_replace('/\D+/', '', (string) $r->input('customer.phone'))),
+]);
+
 Route::options('/api/checkout', function () use ($checkoutCors) {
     return $checkoutCors(response()->json([], 204));
 });
 
-Route::post('/api/checkout', function (Request $request) use ($checkoutCors) {
+Route::post('/api/checkout', function (Request $request) use ($checkoutCors, $amnahiAuthUser) {
     $validated = $request->validate([
         'customer.name' => ['required', 'string', 'max:150'],
         'customer.email' => ['required', 'email', 'max:150'],
@@ -57,9 +67,17 @@ Route::post('/api/checkout', function (Request $request) use ($checkoutCors) {
         ], 500));
     }
 
+    // Signed in? File the order under her account (shows in "My orders", and invoices can be tied to it).
+    // A missing/expired token is not an error: the order just stays a guest order.
+    $payload = $validated;
+    $signedIn = $amnahiAuthUser($request);
+    if ($signedIn) {
+        $payload['customer_id'] = (int) $signedIn->ID;
+    }
+
     $response = Http::withHeaders(['X-Bridge-Secret' => $bridgeSecret])
         ->timeout(15)
-        ->post($bridgeUrl, $validated);
+        ->post($bridgeUrl, $payload);
 
     if (!$response->successful()) {
         return $checkoutCors(response()->json([
@@ -84,4 +102,4 @@ Route::post('/api/checkout', function (Request $request) use ($checkoutCors) {
         'currency' => $order['currency'] ?? null,
         'pay_url' => $order['pay_url'] ?? null,
     ]));
-});
+})->middleware('throttle:checkout');

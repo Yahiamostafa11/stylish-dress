@@ -204,7 +204,7 @@ export function submitReview({ name, message }) {
 // ---- checkout ----
 
 export function submitCheckout({ customer, items }) {
-  return postJson("/checkout", { customer, items });
+  return postJson("/checkout", { customer, items }, { auth: !!getToken() });
 }
 
 // ---- chat ----

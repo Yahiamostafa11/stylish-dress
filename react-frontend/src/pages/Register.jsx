@@ -55,7 +55,7 @@ export default function Register() {
         </div>
         <div className="field" style={{ marginBottom: 8 }}>
           <label><i>*</i>{t("register.password")}</label>
-          <PasswordField required minLength={6} value={form.password} onChange={(e) => setField("password", e.target.value)} />
+          <PasswordField required minLength={8} value={form.password} onChange={(e) => setField("password", e.target.value)} />
         </div>
 
         {error && <p style={{ color: "var(--rose-600)", fontSize: 12.5, margin: "8px 0" }}>{error}</p>}

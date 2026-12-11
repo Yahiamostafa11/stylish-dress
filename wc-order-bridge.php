@@ -93,6 +93,12 @@ try {
         'city'       => sanitize_text_field($customer['city']),
         'country'    => sanitize_text_field($customer['country'] ?? 'EG'),
     ];
+    // Laravel only sends customer_id after verifying the shopper's login token.
+    $customerId = isset($payload['customer_id']) ? (int) $payload['customer_id'] : 0;
+    if ($customerId > 0 && get_userdata($customerId)) {
+        $order->set_customer_id($customerId);
+    }
+
     $order->set_address($address, 'billing');
     $order->set_address($address, 'shipping');
 

@@ -110,11 +110,11 @@ export default function ForgotPassword() {
             </div>
             <div className="field" style={{ marginBottom: 14 }}>
               <label><i>*</i>{t("reset.newPassword")}</label>
-              <PasswordField required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} />
+              <PasswordField required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
             </div>
             <div className="field" style={{ marginBottom: 6 }}>
               <label><i>*</i>{t("reset.confirm")}</label>
-              <PasswordField required minLength={6} value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+              <PasswordField required minLength={8} value={confirm} onChange={(e) => setConfirm(e.target.value)} />
             </div>
             {error && <p style={errStyle}>{error}</p>}
             {resent && <p style={{ ...errStyle, color: "var(--mint-700, #3d6b5c)" }}>{t("forgot.resent")}</p>}

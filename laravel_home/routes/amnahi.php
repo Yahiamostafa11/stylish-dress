@@ -148,7 +148,7 @@ Route::post('/api/auth/register', function (Request $request) use ($amnahiCors, 
     $data = $request->validate([
         'name' => 'required|string|max:100',
         'email' => 'required|email|max:100',
-        'password' => 'required|string|min:6',
+        'password' => 'required|string|min:8|max:100',
         'phone' => 'nullable|string|max:30',
     ]);
 
@@ -194,10 +194,28 @@ Route::post('/api/auth/login', function (Request $request) use ($amnahiCors, $am
         'password' => 'required|string',
     ]);
 
+    // Brute-force guard: only FAILED attempts count. 8 wrong passwords for one email (or 30 from
+    // one IP) in 15 minutes locks further tries for the rest of that window; a success clears the email's count.
+    $failKeyMail = 'login-fail-mail|' . sha1(strtolower(trim($data['email'])));
+    $failKeyIp = 'login-fail-ip|' . $request->ip();
+    if (RateLimiter::tooManyAttempts($failKeyMail, 8) || RateLimiter::tooManyAttempts($failKeyIp, 30)) {
+        $wait = max(RateLimiter::availableIn($failKeyMail), RateLimiter::availableIn($failKeyIp));
+        $minutes = max(1, (int) ceil($wait / 60));
+        $msg = apiRequestLang($request) === 'en'
+            ? "Too many wrong attempts. Try again in {$minutes} minute(s) or reset your password."
+            : "محاولات غلط كتير. جرّبي تاني بعد {$minutes} دقيقة أو غيّري كلمة السر.";
+
+        return $amnahiCors(response()->json(['message' => $msg], 429)->header('Retry-After', (string) $wait));
+    }
+
     $user = DB::table('wp_users')->where('user_email', $data['email'])->first();
     if (!$user || !amnahiCheckPassword($data['password'], (string) $user->user_pass)) {
+        RateLimiter::hit($failKeyMail, 900);
+        RateLimiter::hit($failKeyIp, 900);
+
         return $amnahiCors(response()->json(['message' => 'بيانات الدخول غير صحيحة'], 401));
     }
+    RateLimiter::clear($failKeyMail);
 
     return $amnahiCors(response()->json([
         'token' => $amnahiIssueToken((int) $user->ID),
@@ -232,7 +250,7 @@ Route::post('/api/auth/reset-password', function (Request $request) use ($amnahi
     $data = $request->validate([
         'email' => 'required|email|max:100',
         'code' => 'required|digits:6',
-        'password' => 'required|string|min:6|max:100',
+        'password' => 'required|string|min:8|max:100',
     ]);
 
     $user = DB::table('wp_users')->where('user_email', $data['email'])->first();
@@ -266,7 +284,7 @@ Route::post('/api/account/password', function (Request $request) use ($amnahiCor
 
     $data = $request->validate([
         'current_password' => 'required|string',
-        'new_password' => 'required|string|min:6|max:100',
+        'new_password' => 'required|string|min:8|max:100',
     ]);
 
     if (!amnahiCheckPassword($data['current_password'], (string) $user->user_pass)) {
