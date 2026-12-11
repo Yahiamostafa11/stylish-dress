@@ -178,7 +178,8 @@ try {
         'order_key' => $order->get_order_key(),
         'total'     => $order->get_total(),
         'currency'  => $order->get_currency(),
-        'pay_url'   => $order->get_checkout_payment_url(true),
+        // the plain order-pay URL (with pay_for_order=true): without it WooCommerce shows only the order summary, no payment options
+        'pay_url'   => $order->get_checkout_payment_url(),
     ]);
     bridge_clean_all_buffers();
     echo $result;

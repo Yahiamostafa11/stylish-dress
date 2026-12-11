@@ -222,8 +222,8 @@ export function submitReview({ name, message }) {
 
 // ---- checkout ----
 
-export function submitCheckout({ customer, items }) {
-  return postJson("/checkout", { customer, items }, { auth: !!getToken() });
+export function submitCheckout({ customer, items, display_currency }) {
+  return postJson("/checkout", { customer, items, display_currency }, { auth: !!getToken() });
 }
 
 // ---- chat ----

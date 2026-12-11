@@ -18,7 +18,10 @@ function styliiiish_is_order_pay_request()
         return true;
     }
     // The pay form submits back to the same URL (and is handled before the page query is fully set up).
-    return isset($_GET['pay_for_order']) || isset($_POST['woocommerce_pay']);
+    if (isset($_GET['pay_for_order']) || isset($_POST['woocommerce_pay'])) {
+        return true;
+    }
+    return (bool) preg_match('#/order-pay/\d+#', (string) ($_SERVER['REQUEST_URI'] ?? ''));
 }
 
 add_filter('woocommerce_available_payment_gateways', function ($gateways) {
