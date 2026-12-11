@@ -17,6 +17,7 @@ export default function DiscoveryPopup() {
   const [category, setCategory] = useState("");
   const [size, setSize] = useState("");
   const [budget, setBudget] = useState(null);
+  const [step, setStep] = useState(0);
 
   useEffect(() => {
     fetchCategories().then(setCategories).catch(() => setCategories([]));
@@ -72,78 +73,130 @@ export default function DiscoveryPopup() {
 
   if (!open) return null;
 
+  // one question per step: occasion → budget → size (steps without data are skipped)
+  const steps = [
+    categories.length > 0 && "category",
+    budgetBuckets.length > 0 && "budget",
+    sizes.length > 0 && "size",
+  ].filter(Boolean);
+  const current = steps[Math.min(step, steps.length - 1)];
+  const isLast = step >= steps.length - 1;
+  const next = () => (isLast ? showResults() : setStep((n) => n + 1));
+  // picking an answer moves on by itself (a short pause so the tick is seen); un-picking stays
+  const pickThenNext = (picked) => {
+    if (picked && !isLast) setTimeout(() => setStep((n) => Math.min(n + 1, steps.length - 1)), 260);
+  };
+  const Check = () => (
+    <svg className="disc-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5 10 17 19 7" /></svg>
+  );
+
   return (
     <div className="discovery-overlay" onClick={cancel}>
-      <div className="discovery-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="discovery-top">
-          <strong>{t("discovery.title")}</strong>
-          <button onClick={cancel} aria-label={t("discovery.close")}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#B9AFAB" strokeWidth="2.2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+      <div className="discovery-modal" role="dialog" aria-modal="true" aria-labelledby="disc-title" onClick={(e) => e.stopPropagation()}>
+        <div className="disc-head">
+          <span className="disc-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 9.5 8.5 4 9.3l4 3.9-.9 5.5L12 16l4.9 2.7-.9-5.5 4-3.9-5.5-.8z" /></svg>
+          </span>
+          <div className="disc-head-text">
+            <strong id="disc-title">{t("discovery.title")}</strong>
+            <p>{t("discovery.subtitle")}</p>
+          </div>
+          <button className="disc-x" onClick={cancel} aria-label={t("discovery.close")}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
           </button>
         </div>
-        <p className="discovery-sub">{t("discovery.subtitle")}</p>
 
-        {categories.length > 0 && (
-          <div className="discovery-group">
-            <h4>{t("discovery.categoryLabel")}</h4>
-            <div className="discovery-pills">
+        {steps.length > 0 && (
+          <div className="disc-progress" aria-hidden="true">
+            {steps.map((k, i) => (
+              <span key={k} className={i <= step ? "on" : ""} />
+            ))}
+          </div>
+        )}
+
+        <div className="disc-body">
+          {!current && <p className="disc-loading">…</p>}
+
+          {current && (
+            <h4 className="disc-q">
+              <span>{t("discovery.step").replace("{n}", step + 1).replace("{total}", steps.length)}</span>
+              {t(`discovery.q.${current}`)}
+            </h4>
+          )}
+
+          {current === "category" && (
+            <div className="disc-grid">
               {categories.map((c) => (
                 <button
                   key={c.slug}
                   type="button"
-                  className={`discovery-pill${category === c.slug ? " on" : ""}`}
-                  onClick={() => setCategory((cur) => (cur === c.slug ? "" : c.slug))}
+                  className={`disc-opt${category === c.slug ? " on" : ""}`}
+                  aria-pressed={category === c.slug}
+                  onClick={() => {
+                    setCategory((cur) => (cur === c.slug ? "" : c.slug));
+                    pickThenNext(category !== c.slug);
+                  }}
                 >
-                  {CATEGORY_LABEL_KEYS[c.slug] ? t(CATEGORY_LABEL_KEYS[c.slug]) : c.name}
+                  <span>{CATEGORY_LABEL_KEYS[c.slug] ? t(CATEGORY_LABEL_KEYS[c.slug]) : c.name}</span>
+                  <Check />
                 </button>
               ))}
-              <button type="button" className="discovery-pill discovery-pill-sell" onClick={goSell}>
-                {t("discovery.sellYourDress")}
-              </button>
             </div>
-          </div>
-        )}
+          )}
 
-        {budgetBuckets.length > 0 && (
-          <div className="discovery-group">
-            <h4>{t("discovery.budgetLabel")}</h4>
-            <div className="discovery-pills">
-              {budgetBuckets.map((b) => (
+          {current === "budget" && (
+            <div className="disc-list">
+              {budgetBuckets.map((b, i) => (
                 <button
                   key={b.key}
                   type="button"
-                  className={`discovery-pill${budget?.key === b.key ? " on" : ""}`}
-                  onClick={() => setBudget((cur) => (cur?.key === b.key ? null : b))}
+                  className={`disc-opt disc-opt-row${budget?.key === b.key ? " on" : ""}`}
+                  aria-pressed={budget?.key === b.key}
+                  onClick={() => {
+                    setBudget((cur) => (cur?.key === b.key ? null : b));
+                    pickThenNext(budget?.key !== b.key);
+                  }}
                 >
-                  {b.label}
+                  <span className="disc-tier" aria-hidden="true">{"$".repeat(i + 1)}</span>
+                  <span>{b.label}</span>
+                  <Check />
                 </button>
               ))}
             </div>
-          </div>
-        )}
+          )}
 
-        {sizes.length > 0 && (
-          <div className="discovery-group">
-            <h4>{t("discovery.sizeLabel")}</h4>
-            <div className="discovery-pills">
+          {current === "size" && (
+            <div className="disc-sizes">
               {sizes.map((s) => (
                 <button
                   key={s.slug}
                   type="button"
-                  className={`discovery-pill${size === s.slug ? " on" : ""}`}
+                  className={`disc-size${size === s.slug ? " on" : ""}`}
+                  aria-pressed={size === s.slug}
                   onClick={() => setSize((cur) => (cur === s.slug ? "" : s.slug))}
                 >
                   {s.name}
                 </button>
               ))}
             </div>
-          </div>
-        )}
-
-        <div className="discovery-actions">
-          <button type="button" className="discovery-skip" onClick={cancel}>{t("discovery.skip")}</button>
-          <button type="button" className="btn btn-rose" onClick={showResults}>{t("discovery.submit")}</button>
+          )}
         </div>
+
+        <div className="disc-foot">
+          {step > 0 ? (
+            <button type="button" className="disc-back" onClick={() => setStep((n) => n - 1)}>{t("discovery.back")}</button>
+          ) : (
+            <button type="button" className="disc-back" onClick={cancel}>{t("discovery.skip")}</button>
+          )}
+          <button type="button" className="btn btn-rose disc-next" onClick={next} disabled={!current}>
+            {isLast ? t("discovery.submit") : t("discovery.next")}
+          </button>
+        </div>
+
+        <button type="button" className="disc-sell" onClick={goSell}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z" /><circle cx="7.5" cy="7.5" r="1.5" /></svg>
+          {t("discovery.sellPrompt")}
+        </button>
       </div>
     </div>
   );
