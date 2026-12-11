@@ -7,7 +7,23 @@ import PasswordField from "../components/PasswordField";
 
 const msgStyle = (ok) => ({ color: ok ? "var(--mint-700, #3d6b5c)" : "var(--rose-600)", fontSize: 12.5, margin: "8px 0" });
 
-function PasswordCard() {
+function SecureBanner({ next, onSkip }) {
+  const { t } = useLanguage();
+  return (
+    <div className="secure-banner" role="status">
+      <span className="secure-icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6z" /><path d="m9 12 2 2 4-4" /></svg>
+      </span>
+      <div>
+        <strong>{t("secure.title")}</strong>
+        <p>{t("secure.body")}</p>
+        <button type="button" className="secure-skip" onClick={onSkip}>{next ? t("secure.later") : t("secure.dismiss")}</button>
+      </div>
+    </div>
+  );
+}
+
+function PasswordCard({ onDone, highlight }) {
   const { token, login, user } = useAuth();
   const { t } = useLanguage();
   const [form, setForm] = useState({ current: "", next: "", confirm: "" });
@@ -29,6 +45,7 @@ function PasswordCard() {
       login(res.token ?? token, res.user ?? user);
       setForm({ current: "", next: "", confirm: "" });
       setMsg({ ok: true, text: t("account.passwordDone") });
+      onDone?.();
     } catch (err) {
       setMsg({ ok: false, text: err.message || t("account.error") });
     } finally {
@@ -37,7 +54,7 @@ function PasswordCard() {
   };
 
   return (
-    <form className="order-card" onSubmit={onSubmit}>
+    <form id="password-card" className={`order-card${highlight ? " card-highlight" : ""}`} onSubmit={onSubmit}>
       <h2 style={{ fontSize: 16, margin: "0 0 16px" }}>{t("account.passwordTitle")}</h2>
       <div className="field" style={{ marginBottom: 14 }}>
         <label><i>*</i>{t("account.currentPassword")}</label>
@@ -183,6 +200,20 @@ export default function Account() {
   const { user, logout } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
+  // set at sign-in when her password is shorter than 8 characters (value = where she was going)
+  const [weakNext, setWeakNext] = useState(() => sessionStorage.getItem("sty_weak_pw"));
+  useEffect(() => {
+    if (weakNext !== null) document.getElementById("password-card")?.scrollIntoView({ block: "center" });
+  }, [weakNext]);
+  const clearWeak = () => {
+    sessionStorage.removeItem("sty_weak_pw");
+    setWeakNext(null);
+  };
+  const skipWeak = () => {
+    const next = weakNext;
+    clearWeak();
+    if (next && next !== "/account") navigate(next, { replace: true });
+  };
 
   const onLogout = () => {
     logout();
@@ -198,8 +229,9 @@ export default function Account() {
       </div>
 
       <div style={{ display: "grid", gap: 20, maxWidth: 440, margin: "0 auto 28px" }}>
+        {weakNext !== null && <SecureBanner next={weakNext && weakNext !== "/account" ? weakNext : ""} onSkip={skipWeak} />}
         {user?.email_verified === false && <VerifyBanner />}
-        <PasswordCard />
+        <PasswordCard highlight={weakNext !== null} onDone={clearWeak} />
         <EmailCard />
         <WhatsappCard />
         <div style={{ display: "flex", gap: 10 }}>

@@ -234,6 +234,9 @@ Route::post('/api/auth/login', function (Request $request) use ($amnahiCors, $am
     return $amnahiCors(response()->json([
         'token' => $amnahiIssueToken((int) $user->ID),
         'user' => ['id' => (int) $user->ID, 'name' => $user->display_name, 'email' => $user->user_email, 'email_verified' => amnahiEmailVerified((int) $user->ID)],
+        // Passwords are stored hashed, so this is the only moment we can see the length: older accounts
+        // with a password shorter than today's 8-character minimum get asked (not forced) to change it.
+        'password_weak' => mb_strlen($data['password']) < 8,
     ]));
 })->middleware('throttle:amnahi');
 

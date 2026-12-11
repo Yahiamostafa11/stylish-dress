@@ -25,6 +25,12 @@ export default function Login() {
     try {
       const res = await loginAccount(form);
       login(res.token, res.user);
+      if (res.password_weak) {
+        // older account with a short password: ask her to secure it first (she can skip)
+        sessionStorage.setItem("sty_weak_pw", redirectTo);
+        navigate("/account", { replace: true });
+        return;
+      }
       navigate(redirectTo, { replace: true });
     } catch (err) {
       setError(err.message || t("login.error"));
