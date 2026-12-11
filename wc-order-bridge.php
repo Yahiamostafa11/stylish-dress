@@ -94,9 +94,12 @@ try {
         'country'    => sanitize_text_field($customer['country'] ?? 'EG'),
     ];
     // Laravel only sends customer_id after verifying the shopper's login token.
+    // Not set as the order's customer yet: WooCommerce would then only let a logged-in WordPress user pay it,
+    // and our shoppers sign in to the React site, not WordPress. It is attached once the order is paid
+    // (wp-content/mu-plugins/styliiiish-paymob-order-pay.php).
     $customerId = isset($payload['customer_id']) ? (int) $payload['customer_id'] : 0;
     if ($customerId > 0 && get_userdata($customerId)) {
-        $order->set_customer_id($customerId);
+        $order->update_meta_data('_sty_account_id', $customerId);
     }
 
     $order->set_address($address, 'billing');

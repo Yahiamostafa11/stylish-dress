@@ -52,3 +52,16 @@ add_action('wp_enqueue_scripts', function () {
         wp_deregister_script('paymob-pixel-checkout');
     }
 }, 100);
+
+// Orders placed while signed in to the site carry the account in _sty_account_id (see wc-order-bridge.php).
+// Once the order is paid / confirmed, it is filed under that account so it shows in her orders.
+add_action('woocommerce_order_status_changed', function ($orderId, $from, $to, $order) {
+    if (! in_array($to, array('processing', 'on-hold', 'completed'), true) || ! $order instanceof WC_Order) {
+        return;
+    }
+    $accountId = (int) $order->get_meta('_sty_account_id');
+    if ($accountId > 0 && ! $order->get_customer_id() && get_userdata($accountId)) {
+        $order->set_customer_id($accountId);
+        $order->save();
+    }
+}, 20, 4);
