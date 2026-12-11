@@ -6123,5 +6123,6 @@ require __DIR__ . '/amnahi.php';
 require __DIR__ . '/mobile.php';
 require __DIR__ . '/checkout.php';
 require __DIR__ . '/reviews.php';
+require __DIR__ . '/game.php';
 
 require __DIR__ . '/track.php';

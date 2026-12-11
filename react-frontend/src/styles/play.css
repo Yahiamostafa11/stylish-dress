@@ -91,3 +91,13 @@
   .to-item:last-child{margin-inline-end:auto}
   .to-item:hover{transform:none}
 }
+
+/* sign-in gate */
+.play-gate{max-width:440px;margin:30px auto;text-align:center;background:#fff;border:1px solid var(--line);
+  border-radius:20px;padding:32px 24px;box-shadow:0 14px 40px rgba(47,16,20,.08)}
+.play-gate-icon{width:56px;height:56px;border-radius:16px;margin:0 auto 14px;background:#FDF2F5;color:var(--rose-600);
+  display:flex;align-items:center;justify-content:center}
+.play-gate h1{font-size:22px;margin:0 0 8px}
+.play-gate p{margin:0 0 20px;font-size:14px;line-height:1.8;color:var(--ink-700)}
+.play-gate-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.play-gate-actions .btn{min-width:150px}

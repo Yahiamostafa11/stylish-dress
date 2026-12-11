@@ -1,32 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { fetchProducts } from "../api/client";
+import { Link } from "react-router-dom";
+import { fetchGame, fetchProducts, saveGameDesign, solvePuzzle, startPuzzle } from "../api/client";
+import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import "../styles/play.css";
 
 /*
- * PROTOTYPE — dress puzzle + wardrobe + mix-and-match studio.
- * Points, wardrobe and designs live in localStorage only (the real version keeps them on the server
- * so points can't be faked and turn into a discount coupon). Not linked from the menus.
+ * Dress puzzle + wardrobe + mix-and-match studio. Signed-in only: points, wardrobe and designs
+ * live on the account (laravel_home/routes/game.php). The server times each puzzle from
+ * /api/game/start and works the points out itself, once per dress per level.
  */
 
-const STORE = "styliiiish_play_v1";
-const GRIDS = { 3: 20, 4: 40, 5: 70 }; // grid size -> base points
-const POINTS_PER_50_EGP = 100;
+const GRIDS = { 3: 20, 4: 40, 5: 70 }; // grid size -> base points (same as the server)
 // Vertical bands of a dress photo used by the studio: top, waist, skirt (percent of image height).
 const BANDS = [
   { key: "top", from: 0, to: 38 },
   { key: "mid", from: 38, to: 58 },
   { key: "skirt", from: 58, to: 100 },
 ];
-
-function loadState() {
-  try {
-    const s = JSON.parse(localStorage.getItem(STORE) || "{}");
-    return { points: s.points || 0, wardrobe: s.wardrobe || [], designs: s.designs || [], solved: s.solved || {} };
-  } catch {
-    return { points: 0, wardrobe: [], designs: [], solved: {} };
-  }
-}
 
 function shuffled(n) {
   const a = Array.from({ length: n }, (_, i) => i);
@@ -70,6 +61,7 @@ function Puzzle({ dress, onSolved, ar }) {
     setMoves(0);
     setStart(Date.now());
     setDone(null);
+    startPuzzle(dress.id, g).catch(() => {}); // the server's clock for this puzzle
   };
 
   useEffect(() => reset(3), [dress?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -85,10 +77,11 @@ function Puzzle({ dress, onSolved, ar }) {
     setMoves((m) => m + 1);
     if (next.every((v, i) => v === i)) {
       const seconds = Math.round((Date.now() - start) / 1000);
-      const speedBonus = Math.max(0, 30 - Math.floor(seconds / 10));
-      const result = { seconds, moves: moves + 1, points: GRIDS[grid] + speedBonus };
-      setDone(result);
-      onSolved(dress, grid, result);
+      const local = { seconds, moves: moves + 1, points: null };
+      setDone(local);
+      Promise.resolve(onSolved(dress, grid))
+        .then((r) => setDone({ ...local, points: r?.awarded ?? 0, already: !!r?.already }))
+        .catch(() => setDone({ ...local, points: 0, failed: true }));
     }
   };
 
@@ -128,7 +121,14 @@ function Puzzle({ dress, onSolved, ar }) {
           <div className="pz-win">
             <strong>{ar ? "برافو! 🎉" : "Well done! 🎉"}</strong>
             <span>
-              +{done.points} {ar ? "نقطة" : "points"} · {done.moves} {ar ? "حركة" : "moves"} · {done.seconds}
+              {done.points === null
+                ? ar ? "بنحسب نقطك..." : "Adding your points..."
+                : done.failed
+                  ? ar ? "معرفناش نحفظ النقط، جرّبي تاني" : "Couldn't save the points, please try again"
+                  : done.already
+                    ? ar ? "حلّيتي الفستان ده في المستوى ده قبل كده، مفيش نقط زيادة" : "Already solved at this level, no extra points"
+                    : `+${done.points} ${ar ? "نقطة" : "points"}`}
+              {" · "}{done.moves} {ar ? "حركة" : "moves"} · {done.seconds}
               {ar ? " ثانية" : "s"}
             </span>
             <span>{ar ? "الفستان اتضاف لخزنتك" : "The dress was added to your wardrobe"}</span>
@@ -356,8 +356,9 @@ function Studio({ wardrobe, onSave, ar }) {
 
 export default function Play() {
   const { lang } = useLanguage();
+  const { user, logout } = useAuth();
   const ar = lang === "ar";
-  const [state, setState] = useState(loadState);
+  const [state, setState] = useState(null); // { points, solved: ["id-grid"], wardrobe: [ids], designs }
   const [dresses, setDresses] = useState([]);
   const [tab, setTab] = useState("puzzle");
   const [current, setCurrent] = useState(null); // the dress whose puzzle is open
@@ -379,6 +380,16 @@ export default function Play() {
       .catch(() => setDresses([]));
   }, []);
 
+  useEffect(() => {
+    if (!user) return;
+    fetchGame()
+      .then(setState)
+      .catch((err) => {
+        if (err?.status === 401) logout();
+        setState({ points: 0, solved: [], wardrobe: [], designs: [] });
+      });
+  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // the dress lands on the mannequin, then its puzzle (product photo) opens
   const onWear = (dress) => {
     setWorn(dress);
@@ -388,30 +399,44 @@ export default function Play() {
     }, 900);
   };
 
-  const save = (next) => {
-    setState(next);
-    try {
-      localStorage.setItem(STORE, JSON.stringify(next));
-    } catch {
-      /* storage unavailable */
-    }
-  };
-
-  const onSolved = (dress, grid, result) => {
-    const key = `${dress.id}-${grid}`;
-    const first = !state.solved[key]; // points once per dress per level
-    save({
-      ...state,
-      points: state.points + (first ? result.points : 0),
-      solved: { ...state.solved, [key]: true },
-      wardrobe: state.wardrobe.some((d) => d.id === dress.id)
-        ? state.wardrobe
-        : [...state.wardrobe, { id: dress.id, name: dress.name, image: dress.image, image_thumb: dress.image_thumb }],
+  // the server decides the points; the reply is the account's new game state
+  const onSolved = (dress, grid) =>
+    solvePuzzle(dress.id, grid).then((r) => {
+      setState({ points: r.points, solved: r.solved, wardrobe: r.wardrobe, designs: r.designs });
+      return r;
     });
-  };
 
-  const egp = useMemo(() => Math.floor(state.points / POINTS_PER_50_EGP) * 50, [state.points]);
+  const byId = useMemo(() => new Map(dresses.map((d) => [Number(d.id), d])), [dresses]);
+  const wardrobe = useMemo(
+    () => (state?.wardrobe || []).map((id) => byId.get(Number(id))).filter(Boolean),
+    [state?.wardrobe, byId],
+  );
   const T = (a, e) => (ar ? a : e);
+
+  if (!user) {
+    return (
+      <div className="wrap page play">
+        <div className="play-gate">
+          <span className="play-gate-icon" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 9.5 8.5 4 9.3l4 3.9-.9 5.5L12 16l4.9 2.7-.9-5.5 4-3.9-5.5-.8z" /></svg>
+          </span>
+          <h1>{T("العبي واكسبي نقط", "Play & earn points")}</h1>
+          <p>
+            {T(
+              "سجّلي دخول عشان تلعبي وتجمّعي نقط. نقطك بتتحفظ في حسابك وتلاقيها على الموبايل والكمبيوتر.",
+              "Sign in to play and collect points. Your points are saved to your account, on your phone and your computer.",
+            )}
+          </p>
+          <div className="play-gate-actions">
+            <Link to="/login" state={{ from: "/play" }} className="btn btn-rose">{T("تسجيل الدخول", "Sign in")}</Link>
+            <Link to="/register" state={{ from: "/play" }} className="btn btn-outline">{T("حساب جديد", "Create account")}</Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!state) return <div className="wrap page play"><p className="state-msg">{T("جاري التحميل...", "Loading...")}</p></div>;
 
   return (
     <div className="wrap page play">
@@ -428,15 +453,13 @@ export default function Play() {
 
       <div className="play-points">
         <b>{state.points}</b> {T("نقطة", "points")}
-        <span>
-          {T(`= خصم ${egp} ج.م`, `= ${egp} EGP off`)} · {T("كل 100 نقطة = 50 ج.م", "every 100 pts = 50 EGP")}
-        </span>
+        <span>{T("النقط هتتحول لخصم قريب", "Points will turn into a discount soon")}</span>
       </div>
 
       <div className="play-tabs">
         {[
           ["puzzle", T("البازل", "Puzzle")],
-          ["wardrobe", T(`خزنتي (${state.wardrobe.length})`, `Wardrobe (${state.wardrobe.length})`)],
+          ["wardrobe", T(`خزنتي (${wardrobe.length})`, `Wardrobe (${wardrobe.length})`)],
           ["studio", T("صمّمي فستانك", "Design studio")],
         ].map(([k, label]) => (
           <button key={k} type="button" className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
@@ -465,8 +488,8 @@ export default function Play() {
 
       {tab === "wardrobe" && (
         <div className="play-pick big">
-          {state.wardrobe.length === 0 && <p className="state-msg">{T("لسه مفيش فساتين في خزنتك.", "No dresses yet.")}</p>}
-          {state.wardrobe.map((d) => (
+          {wardrobe.length === 0 && <p className="state-msg">{T("لسه مفيش فساتين في خزنتك.", "No dresses yet.")}</p>}
+          {wardrobe.map((d) => (
             <div key={d.id} className="wr-card">
               <div style={{ backgroundImage: `url("${d.image_thumb || d.image}")` }} />
               <span>{d.name}</span>
@@ -476,7 +499,15 @@ export default function Play() {
       )}
 
       {tab === "studio" && (
-        <Studio wardrobe={state.wardrobe} ar={ar} onSave={(design) => save({ ...state, designs: [...state.designs, design] })} />
+        <Studio
+          wardrobe={wardrobe}
+          ar={ar}
+          onSave={(design) =>
+            saveGameDesign(design)
+              .then((r) => setState({ points: r.points, solved: r.solved, wardrobe: r.wardrobe, designs: r.designs }))
+              .catch(() => {})
+          }
+        />
       )}
 
       {tab === "studio" && state.designs.length > 0 && (

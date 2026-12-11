@@ -239,3 +239,20 @@ export function fetchMessages(conversationId) {
 export function sendMessage(conversationId, body) {
   return postJson(`/conversations/${conversationId}/messages`, { body }, { auth: true }).then((r) => r.data);
 }
+
+// /play game (signed-in): points, wardrobe and designs live on the account
+export function fetchGame() {
+  return get("/game", { auth: true });
+}
+
+export function startPuzzle(dressId, grid) {
+  return postJson("/game/start", { dress_id: dressId, grid }, { auth: true });
+}
+
+export function solvePuzzle(dressId, grid) {
+  return postJson("/game/solve", { dress_id: dressId, grid }, { auth: true });
+}
+
+export function saveGameDesign({ top, mid, skirt }) {
+  return postJson("/game/design", { top, mid, skirt }, { auth: true });
+}

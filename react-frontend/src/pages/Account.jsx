@@ -1,11 +1,39 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { changePassword, fetchNotificationPrefs, requestEmailChange, resendVerification, saveNotificationPrefs } from "../api/client";
+import { changePassword, fetchGame, fetchNotificationPrefs, requestEmailChange, resendVerification, saveNotificationPrefs } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import PasswordField from "../components/PasswordField";
 
 const msgStyle = (ok) => ({ color: ok ? "var(--mint-700, #3d6b5c)" : "var(--rose-600)", fontSize: 12.5, margin: "8px 0" });
+
+function GameCard() {
+  const { t } = useLanguage();
+  const [game, setGame] = useState(null);
+  useEffect(() => {
+    fetchGame().then(setGame).catch(() => setGame({ points: 0, solved: [], wardrobe: [] }));
+  }, []);
+  return (
+    <div className="order-card game-card">
+      <div className="game-card-top">
+        <span className="game-card-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3 9.5 8.5 4 9.3l4 3.9-.9 5.5L12 16l4.9 2.7-.9-5.5 4-3.9-5.5-.8z" /></svg>
+        </span>
+        <div>
+          <h2>{t("game.myPoints")}</h2>
+          <p>{t("game.soon")}</p>
+        </div>
+        <b className="game-card-points">{game ? game.points : "…"}</b>
+      </div>
+      {game && (
+        <p className="game-card-stats">
+          {t("game.stats").replace("{puzzles}", game.solved.length).replace("{dresses}", game.wardrobe.length)}
+        </p>
+      )}
+      <Link to="/play" className="btn btn-outline" style={{ width: "100%", textAlign: "center" }}>{t("game.play")}</Link>
+    </div>
+  );
+}
 
 function SecureBanner({ next, onSkip }) {
   const { t } = useLanguage();
@@ -231,6 +259,7 @@ export default function Account() {
       <div style={{ display: "grid", gap: 20, maxWidth: 440, margin: "0 auto 28px" }}>
         {weakNext !== null && <SecureBanner next={weakNext && weakNext !== "/account" ? weakNext : ""} onSkip={skipWeak} />}
         {user?.email_verified === false && <VerifyBanner />}
+        <GameCard />
         <PasswordCard highlight={weakNext !== null} onDone={clearWeak} />
         <EmailCard />
         <WhatsappCard />
