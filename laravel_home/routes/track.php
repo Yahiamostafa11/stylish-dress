@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Route;
 RateLimiter::for('track', fn (Request $r) => Limit::perMinute(120)->by('track|' . $r->ip()));
 
 Route::post('/api/track', function (Request $request) {
-    $cors = fn ($response) => $response->header('Access-Control-Allow-Origin', '*');
+    $cors = fn ($response) => $response->header('Access-Control-Allow-Origin', styCorsOrigin())->header('Vary', 'Origin');
 
     $data = $request->validate(['path' => 'required|string|max:300']);
 

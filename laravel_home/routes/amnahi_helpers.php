@@ -359,3 +359,97 @@ if (!function_exists('amnahiMailSecurityNotice')) {
         );
     }
 }
+
+/*
+|--------------------------------------------------------------------------
+| CORS: only our own site may call the API from a browser
+|--------------------------------------------------------------------------
+| The mobile app is not a browser, so CORS doesn't apply to it. Any other origin gets our own
+| origin back, which its browser rejects.
+*/
+if (!function_exists('styCorsOrigin')) {
+    function styCorsOrigin(): string
+    {
+        $origin = rtrim((string) request()->headers->get('Origin', ''), '/');
+        $allowed = ['https://styliiiish.com', 'https://www.styliiiish.com', rtrim((string) config('styliiiish.frontend_url'), '/')];
+        if (app()->environment('local')) {
+            $allowed[] = 'http://localhost:5173';
+            $allowed[] = 'http://127.0.0.1:5173';
+        }
+
+        return in_array($origin, $allowed, true) ? $origin : 'https://styliiiish.com';
+    }
+}
+
+/*
+|--------------------------------------------------------------------------
+| Sign-up email confirmation
+|--------------------------------------------------------------------------
+| New accounts get styliiiish_email_verified = 0 until she clicks the emailed link (or proves the
+| inbox another way: password-reset code, email-change link). Accounts made before this existed
+| have no such meta and count as confirmed.
+*/
+if (!function_exists('amnahiEmailVerified')) {
+    function amnahiEmailVerified(int $userId): bool
+    {
+        return DB::table('wp_usermeta')->where('user_id', $userId)->where('meta_key', 'styliiiish_email_verified')->value('meta_value') !== '0';
+    }
+}
+
+if (!function_exists('amnahiMarkEmailVerified')) {
+    function amnahiMarkEmailVerified(int $userId): void
+    {
+        DB::table('wp_usermeta')->where('user_id', $userId)->where('meta_key', 'styliiiish_email_verified')->update(['meta_value' => '1']);
+    }
+}
+
+if (!function_exists('amnahiVerifyEmailToken')) {
+    function amnahiVerifyEmailToken(object $user): string
+    {
+        return Crypt::encryptString(json_encode([
+            'k' => 'verify',
+            'uid' => (int) $user->ID,
+            'email' => strtolower((string) $user->user_email),
+            'exp' => now()->addDays(3)->timestamp,
+        ]));
+    }
+}
+
+if (!function_exists('amnahiResolveVerifyEmailToken')) {
+    function amnahiResolveVerifyEmailToken(string $token): ?object
+    {
+        try {
+            $payload = json_decode(Crypt::decryptString($token), true);
+        } catch (\Throwable $e) {
+            return null;
+        }
+        if (!is_array($payload) || ($payload['k'] ?? '') !== 'verify' || (int) ($payload['exp'] ?? 0) < time()) {
+            return null;
+        }
+        $user = DB::table('wp_users')->where('ID', (int) ($payload['uid'] ?? 0))->first();
+        // The link is only good for the address it was sent to.
+        if (!$user || strtolower((string) $user->user_email) !== (string) ($payload['email'] ?? '')) {
+            return null;
+        }
+
+        return $user;
+    }
+}
+
+if (!function_exists('amnahiMailVerifyEmail')) {
+    function amnahiMailVerifyEmail(object $user): bool
+    {
+        return amnahiMailSend(
+            (string) $user->user_email,
+            'أكّدي إيميلك – Styliiiish',
+            amnahiMailHtml(
+                'أهلاً بيكي في Styliiiish 💐',
+                '<p>أهلاً ' . e((string) $user->display_name ?: 'يا قمر') . '،</p>'
+                . '<p>اضغطي على الزرار عشان نأكد إن الإيميل ده بتاعك. الرابط شغال لمدة <strong>3 أيام</strong>.</p>',
+                amnahiSiteUrl('/confirm-email?kind=verify&token=' . rawurlencode(amnahiVerifyEmailToken($user))),
+                'تأكيد الإيميل',
+                'لو إنتِ معملتيش حساب عندنا، تجاهلي الرسالة.'
+            )
+        );
+    }
+}

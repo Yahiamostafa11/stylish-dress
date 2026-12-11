@@ -1,4 +1,5 @@
 import { createContext, useContext, useState } from "react";
+import { logoutSession } from "../api/client";
 
 const AuthContext = createContext(null);
 const TOKEN_KEY = "styliiiish_token";
@@ -34,6 +35,7 @@ export function AuthProvider({ children }) {
   };
 
   const logout = () => {
+    logoutSession(); // reads the token before it's cleared below
     setToken(null);
     setUser(null);
     try {

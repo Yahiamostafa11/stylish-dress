@@ -155,6 +155,20 @@ export function fetchManagerSession() {
     .catch(() => false);
 }
 
+// Ends this session on the server too (the token stops working). Never throws.
+export function logoutSession() {
+  if (!getToken()) return Promise.resolve();
+  return postJson("/auth/logout", {}, { auth: true }).catch(() => {});
+}
+
+export function verifyEmail(token) {
+  return postJson("/auth/verify-email", { token });
+}
+
+export function resendVerification() {
+  return postJson("/auth/resend-verification", {}, { auth: true });
+}
+
 export function fetchMe() {
   return get("/auth/me", { auth: true }).then((r) => r.user);
 }

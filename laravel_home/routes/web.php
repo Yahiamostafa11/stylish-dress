@@ -5563,7 +5563,8 @@ Route::get('/favicon.ico', function (Request $request) {
 
 $apiCors = function ($response) {
     return $response
-        ->header('Access-Control-Allow-Origin', '*')
+        ->header('Access-Control-Allow-Origin', styCorsOrigin())
+        ->header('Vary', 'Origin')
         ->header('Access-Control-Allow-Methods', 'GET, OPTIONS')
         ->header('Access-Control-Allow-Headers', 'Content-Type');
 };

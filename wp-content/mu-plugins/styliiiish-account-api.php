@@ -235,15 +235,31 @@ function styliiiish_update_account_details($request) {
     $display_name = sanitize_text_field($request->get_param('display_name'));
     $email = sanitize_email($request->get_param('email'));
 
+    $password_current = $request->get_param('password_current');
+    $user = get_userdata($user_id);
+
+    // Changing the email is how an account gets taken over (the password-reset mail follows the email),
+    // so a stolen session alone must not be enough: the current password is required.
+    $email_changes = is_email($email) && strcasecmp($email, (string) $user->user_email) !== 0;
+    if ($email_changes) {
+        if (empty($password_current) || !wp_check_password($password_current, $user->user_pass, $user_id)) {
+            return new WP_Error('invalid_current_password', 'Enter your current password to change your email.', ['status' => 400]);
+        }
+        if (email_exists($email) && email_exists($email) != $user_id) {
+            return new WP_Error('email_taken', 'This email is already used by another account.', ['status' => 400]);
+        }
+    }
+
     $customer->set_first_name($first_name);
     $customer->set_last_name($last_name);
     $customer->set_display_name($display_name);
-    
-    if (is_email($email) && (email_exists($email) == false || email_exists($email) == $user_id)) {
-        $customer->set_email($email);
-    }
 
-    $password_current = $request->get_param('password_current');
+    if ($email_changes) {
+        $old_email = (string) $user->user_email;
+        $customer->set_email($email);
+        wp_mail($old_email, 'Styliiiish: your account email was changed',
+            "The email on your Styliiiish account was changed to {$email}.\n\nIf this wasn't you, reset your password now and contact us.");
+    }
     $password_1 = $request->get_param('password_1');
     $password_2 = $request->get_param('password_2');
 
@@ -257,6 +273,9 @@ function styliiiish_update_account_details($request) {
         }
         if ($password_1 !== $password_2) {
             return new WP_Error('password_mismatch', 'New passwords do not match.', ['status' => 400]);
+        }
+        if (strlen((string) $password_1) < 8) {
+            return new WP_Error('password_too_short', 'The new password must be at least 8 characters.', ['status' => 400]);
         }
         wp_set_password($password_1, $user_id);
         wp_set_auth_cookie($user_id);

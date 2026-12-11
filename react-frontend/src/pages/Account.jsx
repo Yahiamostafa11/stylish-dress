@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { changePassword, fetchNotificationPrefs, requestEmailChange, saveNotificationPrefs } from "../api/client";
+import { changePassword, fetchNotificationPrefs, requestEmailChange, resendVerification, saveNotificationPrefs } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import PasswordField from "../components/PasswordField";
@@ -153,6 +153,32 @@ function WhatsappCard() {
   );
 }
 
+// Shown until she clicks the sign-up confirmation link (new accounts only).
+function VerifyBanner() {
+  const { t } = useLanguage();
+  const [state, setState] = useState("idle");
+  const resend = async () => {
+    setState("busy");
+    try {
+      await resendVerification();
+      setState("sent");
+    } catch {
+      setState("error");
+    }
+  };
+  return (
+    <div className="order-card" style={{ borderColor: "var(--rose-600)" }}>
+      <p style={{ margin: "0 0 10px", fontSize: 13.5 }}>{t("verify.banner")}</p>
+      {state === "sent" ? (
+        <p style={msgStyle(true)}>{t("verify.sent")}</p>
+      ) : (
+        <button type="button" className="btn btn-outline" onClick={resend} disabled={state === "busy"}>{t("verify.resend")}</button>
+      )}
+      {state === "error" && <p style={msgStyle(false)}>{t("account.error")}</p>}
+    </div>
+  );
+}
+
 export default function Account() {
   const { user, logout } = useAuth();
   const { t } = useLanguage();
@@ -172,6 +198,7 @@ export default function Account() {
       </div>
 
       <div style={{ display: "grid", gap: 20, maxWidth: 440, margin: "0 auto 28px" }}>
+        {user?.email_verified === false && <VerifyBanner />}
         <PasswordCard />
         <EmailCard />
         <WhatsappCard />

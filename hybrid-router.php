@@ -391,6 +391,14 @@ if (
 $react_index = $react_dist_dir . '/index.html';
 if (is_file($react_index)) {
     header('Content-Type: text/html; charset=UTF-8');
+    // The React shell loads only its own /assets bundle (no inline or third-party scripts), so scripts are
+    // locked to this site: an injected <script> or a script from another domain will not run. That is what
+    // keeps the login token in the browser out of reach. Styles allow inline (React style={...}).
+    // Images may come from any https host (product photos / CDNs); API calls go to this site + IP-country lookup.
+    header("Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+        . "img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://ipapi.co; "
+        . "frame-src 'none'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; "
+        . "form-action 'self' https://*.paymob.com; upgrade-insecure-requests");
     readfile($react_index);
     exit;
 }

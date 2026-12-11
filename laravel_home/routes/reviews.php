@@ -19,7 +19,8 @@ use Illuminate\Support\Facades\Route;
 
 $reviewsCors = function ($response) {
     return $response
-        ->header('Access-Control-Allow-Origin', '*')
+        ->header('Access-Control-Allow-Origin', styCorsOrigin())
+        ->header('Vary', 'Origin')
         ->header('Access-Control-Allow-Methods', 'POST, OPTIONS')
         ->header('Access-Control-Allow-Headers', 'Content-Type');
 };

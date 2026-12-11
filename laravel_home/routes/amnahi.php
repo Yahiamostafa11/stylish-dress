@@ -2,6 +2,7 @@
 
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -33,7 +34,8 @@ require_once __DIR__ . '/amnahi_helpers.php';
 
 $amnahiCors = function ($response) {
     return $response
-        ->header('Access-Control-Allow-Origin', '*')
+        ->header('Access-Control-Allow-Origin', styCorsOrigin())
+        ->header('Vary', 'Origin')
         ->header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
         ->header('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 };
@@ -64,7 +66,8 @@ $amnahiIssueToken = function (int $userId): string {
     // password signs out every session that was opened with an older one.
     $fp = amnahiPasswordFingerprint((string) DB::table('wp_users')->where('ID', $userId)->value('user_pass'));
 
-    return Crypt::encryptString(json_encode(['uid' => $userId, 'fp' => $fp, 'exp' => now()->addDays(30)->timestamp]));
+    // 'jti' names this one session so logout can revoke it on the server (see /api/auth/logout).
+    return Crypt::encryptString(json_encode(['uid' => $userId, 'fp' => $fp, 'jti' => Str::random(24), 'exp' => now()->addDays(14)->timestamp]));
 };
 
 $amnahiAuthUser = function (Request $request) {
@@ -86,6 +89,10 @@ $amnahiAuthUser = function (Request $request) {
 
     $userId = (int) ($payload['uid'] ?? 0);
     if ($userId <= 0) {
+        return null;
+    }
+    // Logged out on the server.
+    if (!empty($payload['jti']) && Cache::has('revoked-token|' . $payload['jti'])) {
         return null;
     }
 
@@ -178,13 +185,20 @@ Route::post('/api/auth/register', function (Request $request) use ($amnahiCors, 
         ['user_id' => $userId, 'meta_key' => 'wp_user_level', 'meta_value' => '0'],
         ['user_id' => $userId, 'meta_key' => 'styliiiish_phone', 'meta_value' => (string) ($data['phone'] ?? '')],
         ['user_id' => $userId, 'meta_key' => 'styliiiish_lang', 'meta_value' => apiRequestLang($request)],
+        ['user_id' => $userId, 'meta_key' => 'styliiiish_email_verified', 'meta_value' => '0'],
     ]);
+
+    try {
+        amnahiMailVerifyEmail(DB::table('wp_users')->where('ID', $userId)->first());
+    } catch (\Throwable $e) {
+        report($e);
+    }
 
     waSendLater($data['phone'] ?? null, 'styliiiish_welcome', [$data['name']], apiRequestLang($request), $userId);
 
     return $amnahiCors(response()->json([
         'token' => $amnahiIssueToken($userId),
-        'user' => ['id' => $userId, 'name' => $data['name'], 'email' => $data['email']],
+        'user' => ['id' => $userId, 'name' => $data['name'], 'email' => $data['email'], 'email_verified' => false],
     ], 201));
 })->middleware('throttle:amnahi');
 
@@ -219,7 +233,7 @@ Route::post('/api/auth/login', function (Request $request) use ($amnahiCors, $am
 
     return $amnahiCors(response()->json([
         'token' => $amnahiIssueToken((int) $user->ID),
-        'user' => ['id' => (int) $user->ID, 'name' => $user->display_name, 'email' => $user->user_email],
+        'user' => ['id' => (int) $user->ID, 'name' => $user->display_name, 'email' => $user->user_email, 'email_verified' => amnahiEmailVerified((int) $user->ID)],
     ]));
 })->middleware('throttle:amnahi');
 
@@ -230,9 +244,52 @@ Route::get('/api/auth/me', function (Request $request) use ($amnahiCors, $amnahi
     }
 
     return $amnahiCors(response()->json([
-        'user' => ['id' => (int) $user->ID, 'name' => $user->display_name, 'email' => $user->user_email],
+        'user' => ['id' => (int) $user->ID, 'name' => $user->display_name, 'email' => $user->user_email, 'email_verified' => amnahiEmailVerified((int) $user->ID)],
     ]));
 });
+
+// Ends THIS session on the server too (not just on the device): the token stops working everywhere.
+Route::post('/api/auth/logout', function (Request $request) use ($amnahiCors) {
+    $header = (string) $request->header('Authorization', '');
+    if (str_starts_with($header, 'Bearer ')) {
+        try {
+            $payload = json_decode(Crypt::decryptString(substr($header, 7)), true);
+            if (is_array($payload) && !empty($payload['jti']) && (int) ($payload['exp'] ?? 0) > time()) {
+                Cache::put('revoked-token|' . $payload['jti'], 1, (int) $payload['exp'] - time() + 60);
+            }
+        } catch (\Throwable $e) {
+            // Already invalid — nothing to revoke.
+        }
+    }
+
+    return $amnahiCors(response()->json(['message' => 'ok']));
+})->middleware('throttle:amnahi');
+
+// Sign-up confirmation: she clicked the link emailed at registration.
+Route::post('/api/auth/verify-email', function (Request $request) use ($amnahiCors) {
+    $data = $request->validate(['token' => 'required|string|max:2000']);
+    $user = amnahiResolveVerifyEmailToken($data['token']);
+    if (!$user) {
+        return $amnahiCors(response()->json(['message' => 'الرابط ده منتهي أو مش صحيح، اطلبي رابط جديد من حسابك'], 422));
+    }
+    amnahiMarkEmailVerified((int) $user->ID);
+
+    return $amnahiCors(response()->json([
+        'user' => ['id' => (int) $user->ID, 'name' => $user->display_name, 'email' => $user->user_email, 'email_verified' => true],
+    ]));
+})->middleware('throttle:amnahi-account');
+
+Route::post('/api/auth/resend-verification', function (Request $request) use ($amnahiCors, $amnahiAuthUser) {
+    $user = $amnahiAuthUser($request);
+    if (!$user) {
+        return $amnahiCors(response()->json(['message' => 'سجّلي دخولك الأول'], 401));
+    }
+    if (!amnahiEmailVerified((int) $user->ID)) {
+        amnahiMailVerifyEmail($user);
+    }
+
+    return $amnahiCors(response()->json(['message' => 'ok']));
+})->middleware('throttle:amnahi-forgot');
 
 // Always answers the same way, so it can't be used to discover which emails have accounts.
 Route::post('/api/auth/forgot-password', function (Request $request) use ($amnahiCors) {
@@ -263,10 +320,11 @@ Route::post('/api/auth/reset-password', function (Request $request) use ($amnahi
         'user_activation_key' => '',
     ]);
     amnahiMailSecurityNotice((string) $user->user_email, 'كلمة المرور بتاعة حسابك على Styliiiish اتغيّرت دلوقتي.');
+    amnahiMarkEmailVerified((int) $user->ID); // the emailed code proves she owns the inbox
 
     return $amnahiCors(response()->json([
         'token' => $amnahiIssueToken((int) $user->ID),
-        'user' => ['id' => (int) $user->ID, 'name' => $user->display_name, 'email' => $user->user_email],
+        'user' => ['id' => (int) $user->ID, 'name' => $user->display_name, 'email' => $user->user_email, 'email_verified' => true],
     ]));
 })->middleware('throttle:amnahi-reset');
 
@@ -349,6 +407,7 @@ Route::post('/api/account/email/confirm', function (Request $request) use ($amna
 
     $oldEmail = (string) $user->user_email;
     DB::table('wp_users')->where('ID', $user->ID)->update(['user_email' => $newEmail]);
+    amnahiMarkEmailVerified((int) $user->ID); // the link reached the new inbox
     amnahiMailSecurityNotice($oldEmail, 'إيميل حسابك على Styliiiish اتغيّر لـ ' . $newEmail . '.');
 
     return $amnahiCors(response()->json([
@@ -366,6 +425,9 @@ Route::post('/api/amnahi/listings', function (Request $request) use ($amnahiCors
     $user = $amnahiAuthUser($request);
     if (!$user) {
         return $amnahiCors(response()->json(['message' => 'سجّلي دخولك الأول'], 401));
+    }
+    if (!amnahiEmailVerified((int) $user->ID)) {
+        return $amnahiCors(response()->json(['message' => 'أكّدي إيميلك الأول من الرابط اللي وصلك، أو اطلبي رابط جديد من حسابك', 'code' => 'email_unverified'], 403));
     }
 
     $maxImages = (int) config('styliiiish.amnahi.max_images', 2);
@@ -688,13 +750,18 @@ Route::get('/api/amnahi/listings/{id}', function (Request $request, string $id) 
 |--------------------------------------------------------------------------
 */
 
-Route::post('/api/amnahi/listings/{id}/interest', function (Request $request, string $id) use ($amnahiCors, $amnahiAuthUser) {
+Route::post('/api/amnahi/listings/{id}/interest', function (Request $request, string $id) use ($amnahiCors, $amnahiAuthUser, $amnahiScope) {
     $buyer = $amnahiAuthUser($request);
     if (!$buyer) {
         return $amnahiCors(response()->json(['message' => 'سجّلي دخولك الأول'], 401));
     }
+    if (!amnahiEmailVerified((int) $buyer->ID)) {
+        return $amnahiCors(response()->json(['message' => 'أكّدي إيميلك الأول من الرابط اللي وصلك، أو اطلبي رابط جديد من حسابك', 'code' => 'email_unverified'], 403));
+    }
 
-    $sellerId = DB::table('wp_posts')->where('ID', $id)->where('post_type', 'product')->value('post_author');
+    // Only a published امنحي listing can open a chat (not any product id typed into the URL).
+    $sellerId = DB::table('wp_posts as p')->where($amnahiScope)->where('p.ID', $id)->where('p.post_type', 'product')
+        ->where('p.post_status', 'publish')->value('p.post_author');
     if (!$sellerId) {
         return $amnahiCors(response()->json(['message' => 'الإعلان غير موجود'], 404));
     }
@@ -798,6 +865,10 @@ Route::post('/api/conversations/{id}/messages', function (Request $request, stri
     $conversation = DB::table('chat_conversations')->where('id', $id)->first();
     if (!$conversation || ((int) $conversation->buyer_user_id !== (int) $user->ID && (int) $conversation->seller_user_id !== (int) $user->ID)) {
         return $amnahiCors(response()->json(['message' => 'غير مسموح'], 403));
+    }
+
+    if (!amnahiEmailVerified((int) $user->ID)) {
+        return $amnahiCors(response()->json(['message' => 'أكّدي إيميلك الأول من الرابط اللي وصلك، أو اطلبي رابط جديد من حسابك', 'code' => 'email_unverified'], 403));
     }
 
     $data = $request->validate(['body' => 'required|string|max:2000']);

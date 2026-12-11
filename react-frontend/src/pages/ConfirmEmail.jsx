@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { confirmEmailChange } from "../api/client";
+import { confirmEmailChange, verifyEmail } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 
@@ -9,6 +9,9 @@ export default function ConfirmEmail() {
   const { token: sessionToken, user, login } = useAuth();
   const [params] = useSearchParams();
   const token = params.get("token") ?? "";
+  // kind=verify: the sign-up confirmation link; otherwise the change-email link.
+  const isVerify = params.get("kind") === "verify";
+  const k = (key) => t(isVerify ? key.replace("confirm.", "verify.") : key);
   const [state, setState] = useState(token ? "working" : "error");
   const [message, setMessage] = useState("");
   const started = useRef(false);
@@ -17,7 +20,7 @@ export default function ConfirmEmail() {
     // Single-use token: guard against React StrictMode firing the effect twice.
     if (!token || started.current) return;
     started.current = true;
-    confirmEmailChange(token)
+    (isVerify ? verifyEmail(token) : confirmEmailChange(token))
       .then((res) => {
         // If she's logged in as this same account, keep the stored profile in sync.
         if (sessionToken && user && Number(user.id) === Number(res.user.id)) {
@@ -30,22 +33,24 @@ export default function ConfirmEmail() {
         setMessage(err.message || "");
         setState("error");
       });
-  }, [token, sessionToken, user, login]);
+  }, [token, sessionToken, user, login, isVerify]);
 
   return (
     <div className="wrap page">
       <div className="page-head">
         <span className="story-eyebrow">{t("account.eyebrow")}</span>
-        <h1>{t("confirm.title")}</h1>
+        <h1>{k("confirm.title")}</h1>
       </div>
 
       <div className="order-card" style={{ maxWidth: 420, textAlign: "center" }}>
-        {state === "working" && <p className="state-msg" style={{ padding: 0 }}>{t("confirm.working")}</p>}
+        {state === "working" && <p className="state-msg" style={{ padding: 0 }}>{k("confirm.working")}</p>}
         {state === "done" && (
           <>
-            <p className="state-msg" style={{ padding: 0 }}>{t("confirm.done")}</p>
+            <p className="state-msg" style={{ padding: 0 }}>{k("confirm.done")}</p>
             <p dir="ltr" style={{ fontWeight: 600, margin: "8px 0 16px" }}>{message}</p>
-            <Link to="/login" className="btn btn-rose">{t("header.login")}</Link>
+            {isVerify && sessionToken
+              ? <Link to="/account" className="btn btn-rose">{t("confirm.back")}</Link>
+              : <Link to="/login" className="btn btn-rose">{t("header.login")}</Link>}
           </>
         )}
         {state === "error" && (
