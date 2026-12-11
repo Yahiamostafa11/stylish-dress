@@ -62,7 +62,7 @@
 
 /* Try-on: drag a dress onto the mannequin (canvas 768x1344) */
 .to-wrap{display:flex;flex-direction:column;align-items:center;gap:12px;margin-bottom:8px}
-.to-stage{position:relative;height:min(68vh,620px);aspect-ratio:768/1344;background:#F8ECE8;border-radius:var(--r-lg);overflow:hidden;touch-action:none}
+.to-stage{position:relative;height:min(68vh,620px);aspect-ratio:768/1344;background:#F8ECE8;border-radius:var(--r-lg);overflow:hidden}
 .to-img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;user-select:none;transition:opacity .45s ease}
 .to-layer{opacity:0;transform:scale(1.04) translateY(-1.5%);transform-origin:50% 20%;transition:opacity .45s ease,transform .55s cubic-bezier(.2,.9,.3,1.2)}
 .to-layer.on{opacity:1;transform:none}
@@ -71,10 +71,23 @@
 .to-undress{position:absolute;top:10px;inset-inline-end:10px;border:0;border-radius:999px;padding:7px 14px;background:#fff;color:var(--ink-700);
   box-shadow:0 2px 8px rgba(90,61,54,.15);cursor:pointer;font:inherit;font-size:13px}
 .to-hint{position:absolute;bottom:8px;left:0;right:0;margin:0;text-align:center;font-size:12.5px;color:var(--muted-500)}
-.to-tray{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;touch-action:none}
+.to-tray{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
 .to-item{width:72px;height:104px;border-radius:14px;border:2px solid transparent;background:#fff;display:grid;place-items:center;
-  box-shadow:0 2px 8px rgba(90,61,54,.12);cursor:grab;transition:transform .2s,opacity .2s}
+  box-shadow:0 2px 8px rgba(90,61,54,.12);cursor:grab;transition:transform .2s,opacity .2s;
+  touch-action:pan-x;touch-action:pan-x pan-up}
 .to-item:hover{transform:translateY(-3px)}
 .to-item.on{border-color:var(--rose-600)}
 .to-item img{max-height:96px;max-width:64px;pointer-events:none}
 .to-ghost{position:fixed;left:0;top:0;pointer-events:none;z-index:1000;transform-origin:50% 20%;filter:drop-shadow(0 10px 18px rgba(90,61,54,.25))}
+
+/* Phone: smaller mannequin and a single sideways-scrolling row of dresses, so the page still scrolls */
+@media (max-width:760px){
+  .to-stage{height:min(58vh,520px)}
+  .to-tray{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;width:100%;padding:4px 4px 8px;
+    scroll-snap-type:x proximity;scrollbar-width:none}
+  .to-tray::-webkit-scrollbar{display:none}
+  .to-item{flex:0 0 auto;scroll-snap-align:center}
+  .to-item:first-child{margin-inline-start:auto}
+  .to-item:last-child{margin-inline-end:auto}
+  .to-item:hover{transform:none}
+}

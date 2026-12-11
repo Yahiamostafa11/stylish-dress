@@ -167,9 +167,38 @@ function TryOn({ dresses, worn, onWear, onUndress, ar }) {
   const [hot, setHot] = useState(false);
   const [dragging, setDragging] = useState(null);
 
-  const startDrag = (e, dress) => {
-    e.preventDefault();
+  // Touch: the drag only starts once the finger moves up; sideways swipes scroll
+  // the tray and downward swipes scroll the page (see touch-action in play.css).
+  const pressItem = (e, dress) => {
+    if (e.pointerType === "mouse") {
+      if (e.button !== 0) return;
+      startDrag(e, dress);
+      return;
+    }
     const item = e.currentTarget;
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+    const done = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", done);
+      window.removeEventListener("pointercancel", done);
+    };
+    const move = (ev) => {
+      const dx = ev.clientX - x0;
+      const dy = ev.clientY - y0;
+      if (dy < -8 && -dy > Math.abs(dx)) {
+        done();
+        startDrag(ev, dress, item);
+      } else if (Math.abs(dx) > 12 || dy > 12) done();
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", done);
+    window.addEventListener("pointercancel", done);
+  };
+
+  const startDrag = (e, dress, fromItem) => {
+    e.preventDefault();
+    const item = fromItem || e.currentTarget;
     const sr = stageRef.current.getBoundingClientRect();
     const hangY = sr.top + sr.height * 0.2; // shoulders
     const ghost = new Image();
@@ -196,6 +225,7 @@ function TryOn({ dresses, worn, onWear, onUndress, ar }) {
     const up = async () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
       setHot(false);
       const x0 = last.x - sr.width / 2;
       const y0 = last.y - sr.height * 0.2;
@@ -218,6 +248,7 @@ function TryOn({ dresses, worn, onWear, onUndress, ar }) {
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
   };
 
   return (
@@ -244,7 +275,7 @@ function TryOn({ dresses, worn, onWear, onUndress, ar }) {
             type="button"
             className={`to-item${worn?.id === d.id ? " on" : ""}`}
             style={{ opacity: dragging === d.id ? 0.35 : 1 }}
-            onPointerDown={(e) => startDrag(e, d)}
+            onPointerDown={(e) => pressItem(e, d)}
             title={d.name}
           >
             <img src={layerUrl(d, "thumb")} alt={d.name} draggable="false" />
