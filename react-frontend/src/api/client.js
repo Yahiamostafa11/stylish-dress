@@ -256,3 +256,19 @@ export function solvePuzzle(dressId, grid) {
 export function saveGameDesign({ top, mid, skirt }) {
   return postJson("/game/design", { top, mid, skirt }, { auth: true });
 }
+
+// "design your dress": the rebuilt dress with a colour per piece ("" = original fabric)
+export function saveBuildDesign(dressId, colors) {
+  return postJson("/game/design", { kind: "build", dress_id: dressId, colors }, { auth: true });
+}
+
+// "design your dress" combos (pieces of different dresses worn together): numbered by parts/manifest.json "mixes"
+export function startMix(mix) {
+  return postJson("/game/start", { mix }, { auth: true });
+}
+export function solveMix(mix) {
+  return postJson("/game/solve", { mix }, { auth: true });
+}
+export function saveMixDesign(mix, colors) {
+  return postJson("/game/design", { kind: "build", mix, colors }, { auth: true });
+}

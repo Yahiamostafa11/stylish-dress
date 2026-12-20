@@ -1,24 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { fetchGame, fetchProducts, saveGameDesign, solvePuzzle, startPuzzle } from "../api/client";
+import { fetchGame, fetchProducts, solvePuzzle, startPuzzle } from "../api/client";
+import DressBuilder from "./DressBuilder";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import "../styles/play.css";
 
 /*
- * Dress puzzle + wardrobe + mix-and-match studio. Signed-in only: points, wardrobe and designs
+ * Dress puzzle + wardrobe + "design your dress" (DressBuilder.jsx). Signed-in only: points, wardrobe and designs
  * live on the account (laravel_home/routes/game.php). The server times each puzzle from
  * /api/game/start and works the points out itself, once per dress per level.
  */
 
 const GRIDS = { 3: 20, 4: 40, 5: 70 }; // grid size -> base points (same as the server)
-// Vertical bands of a dress photo used by the studio: top, waist, skirt (percent of image height).
-const BANDS = [
-  { key: "top", from: 0, to: 38 },
-  { key: "mid", from: 38, to: 58 },
-  { key: "skirt", from: 58, to: 100 },
-];
-
 function shuffled(n) {
   const a = Array.from({ length: n }, (_, i) => i);
   do {
@@ -144,6 +138,7 @@ function Puzzle({ dress, onSolved, ar }) {
  * The mannequin art lives in public/play/mq (body.webp bare, upper.png = head+neck shown under a dress);
  * each dress has <id>-layer.webp (placed on the same 768x1344 canvas) and <id>-thumb.webp under TRYON.
  */
+// LOCAL PREVIEW ONLY: npm run dev + /play?preview shows the game without signing in (never in the built site)
 const MQ = "/play/mq"; // the mannequin (fixed art)
 // dress layers are made nightly on the VPS and uploaded to the site (wp-content/uploads/tryon, not in git)
 const TRYON = "/wp-content/uploads/tryon";
@@ -286,74 +281,6 @@ function TryOn({ dresses, worn, onWear, onUndress, ar }) {
   );
 }
 
-function Band({ dress, band }) {
-  const image = dress?.image || dress?.image_thumb;
-  const h = band.to - band.from;
-  return (
-    <div className="st-band" style={{ height: `${h}%` }}>
-      {image && (
-        <div
-          className="st-band-img"
-          style={{
-            backgroundImage: `url("${image}")`,
-            height: `${(100 / h) * 100}%`,
-            top: `${-(band.from / h) * 100}%`,
-          }}
-        />
-      )}
-    </div>
-  );
-}
-
-function Studio({ wardrobe, onSave, ar }) {
-  const [pick, setPick] = useState({ top: 0, mid: 0, skirt: 0 });
-  const labels = ar ? { top: "الجزء العلوي", mid: "الوسط", skirt: "الجيبة" } : { top: "Top", mid: "Waist", skirt: "Skirt" };
-  if (wardrobe.length === 0) {
-    return <p className="state-msg">{ar ? "خزنتك فاضية — جمّعي بازل فستان الأول." : "Your wardrobe is empty — solve a puzzle first."}</p>;
-  }
-  const at = (k) => wardrobe[pick[k] % wardrobe.length];
-  return (
-    <div className="st-wrap">
-      <div className="st-canvas">
-        {BANDS.map((b) => (
-          <Band key={b.key} dress={at(b.key)} band={b} />
-        ))}
-      </div>
-      <div className="st-controls">
-        {BANDS.map((b) => (
-          <div key={b.key} className="st-row">
-            <span>{labels[b.key]}</span>
-            <div className="st-strip">
-              {wardrobe.map((d, i) => (
-                <button
-                  key={d.id}
-                  type="button"
-                  className={pick[b.key] === i ? "on" : ""}
-                  style={{ backgroundImage: `url("${d.image_thumb || d.image}")` }}
-                  onClick={() => setPick((p) => ({ ...p, [b.key]: i }))}
-                  title={d.name}
-                />
-              ))}
-            </div>
-          </div>
-        ))}
-        <button
-          type="button"
-          className="btn btn-rose"
-          onClick={() => onSave({ top: at("top").id, mid: at("mid").id, skirt: at("skirt").id, at: Date.now() })}
-        >
-          {ar ? "احفظي تصميمك" : "Save my design"}
-        </button>
-        <p className="st-note">
-          {ar
-            ? "في النسخة النهائية: زرار «عايزة الفستان ده» يبعت التصميم للإدارة كطلب تفصيل."
-            : "Final version: an “I want this dress” button sends the design to the team as a custom order."}
-        </p>
-      </div>
-    </div>
-  );
-}
-
 export default function Play() {
   const { lang } = useLanguage();
   const { user, logout } = useAuth();
@@ -364,6 +291,14 @@ export default function Play() {
   const [current, setCurrent] = useState(null); // the dress whose puzzle is open
   const [worn, setWorn] = useState(null); // the dress on the mannequin
   const puzzleRef = useRef(null);
+  const [parts, setParts] = useState(null); // "design your dress" pieces (tryon/parts/manifest.json)
+
+  useEffect(() => {
+    fetch(`${TRYON}/parts/manifest.json?t=${Date.now()}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((m) => setParts(m && m.dresses && Object.keys(m.dresses).length ? m : false))
+      .catch(() => setParts(false));
+  }, []);
 
   // only dresses that already have a fitted try-on layer take part in the game
   useEffect(() => {
@@ -498,23 +433,17 @@ export default function Play() {
         </div>
       )}
 
-      {tab === "studio" && (
-        <Studio
-          wardrobe={wardrobe}
-          ar={ar}
-          onSave={(design) =>
-            saveGameDesign(design)
-              .then((r) => setState({ points: r.points, solved: r.solved, wardrobe: r.wardrobe, designs: r.designs }))
-              .catch(() => {})
-          }
-        />
-      )}
-
-      {tab === "studio" && state.designs.length > 0 && (
-        <p className="st-note" style={{ textAlign: "center" }}>
-          {T(`محفوظ عندك ${state.designs.length} تصميم`, `${state.designs.length} saved design(s)`)}
-        </p>
-      )}
+      {tab === "studio" &&
+        (parts ? (
+          <DressBuilder
+            dresses={dresses}
+            manifest={parts}
+            ar={ar}
+            onState={(r) => setState({ points: r.points, solved: r.solved, wardrobe: r.wardrobe, designs: r.designs })}
+          />
+        ) : (
+          <p className="state-msg">{parts === null ? T("جاري التحميل...", "Loading...") : T("قريب جداً", "Coming soon")}</p>
+        ))}
     </div>
   );
 }

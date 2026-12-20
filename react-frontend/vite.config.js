@@ -1,4 +1,5 @@
 import react from '@vitejs/plugin-react'
+import { existsSync } from 'node:fs'
 import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
@@ -11,7 +12,15 @@ export default defineConfig({
     // accepts browser calls from styliiiish.com (CORS). Try-on layers are made nightly on the VPS and live there too.
     proxy: {
       '/api': { target: 'https://styliiiish.com', changeOrigin: true },
-      '/wp-content/uploads/tryon': { target: 'https://styliiiish.com', changeOrigin: true },
+      '/wp-content/uploads/tryon': {
+        target: 'https://styliiiish.com',
+        changeOrigin: true,
+        // dev only: "design your dress" pieces can be tried from public/ before they're uploaded
+        bypass: (req) => {
+          const path = req.url.split('?')[0]
+          return path.startsWith('/wp-content/uploads/tryon/parts/') && existsSync(`public${path}`) ? req.url : undefined
+        },
+      },
     },
   },
 })

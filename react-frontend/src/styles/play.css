@@ -41,21 +41,10 @@
 .wr-card{display:flex;flex-direction:column;gap:6px;font-size:12.5px}
 .wr-card div{aspect-ratio:3/4;border-radius:var(--r-md);background:center/cover no-repeat var(--rose-100)}
 
-.st-wrap{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:28px;align-items:start}
-.st-canvas{aspect-ratio:3/4;border-radius:var(--r-lg);overflow:hidden;background:var(--rose-100);display:flex;flex-direction:column}
-.st-band{position:relative;overflow:hidden}
-.st-band + .st-band{border-top:1px dashed rgba(255,255,255,.7)}
-.st-band-img{position:absolute;left:0;width:100%;background:center/cover no-repeat}
-.st-controls{display:flex;flex-direction:column;gap:16px}
-.st-row > span{display:block;font-size:13px;font-weight:700;margin-bottom:6px}
-.st-strip{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
-.st-strip button{flex:0 0 58px;height:76px;border-radius:var(--r-sm);border:2px solid transparent;
-  background:center/cover no-repeat var(--rose-100);cursor:pointer}
-.st-strip button.on{border-color:var(--rose-600)}
 .st-note{font-size:12.5px;color:var(--muted-500);margin:0}
 
 @media (max-width:760px){
-  .pz-wrap,.st-wrap{grid-template-columns:1fr}
+  .pz-wrap{grid-template-columns:1fr}
   .pz-side{display:grid;grid-template-columns:90px 1fr;align-items:start}
   .pz-ref{grid-row:span 4}
 }
@@ -101,3 +90,62 @@
 .play-gate p{margin:0 0 20px;font-size:14px;line-height:1.8;color:var(--ink-700)}
 .play-gate-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 .play-gate-actions .btn{min-width:150px}
+
+/* "design your dress": put the cut dress back on the mannequin, then recolour it */
+.bd-pick-wrap{max-width:760px;margin:0 auto}
+.bd-lead{text-align:center;font-size:14px;color:var(--ink-700);margin:0 0 14px}
+.bd-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px}
+.bd-pick button{aspect-ratio:9/16;border-radius:16px;border:1px solid var(--line);background:#F8ECE8;cursor:pointer;
+  display:grid;place-items:center;padding:8px;transition:transform .2s,box-shadow .2s}
+.bd-pick button:hover{transform:translateY(-3px);box-shadow:0 8px 20px rgba(90,61,54,.14)}
+.bd-pick img{max-width:100%;max-height:100%}
+.bd-wrap{display:grid;grid-template-columns:auto minmax(0,380px);gap:28px;justify-content:center;align-items:start}
+.bd-stage{position:relative;height:min(72vh,640px);aspect-ratio:768/1344;background:#F8ECE8;border-radius:var(--r-lg);overflow:hidden}
+.bd-stage img{position:absolute;pointer-events:none;user-select:none}
+.bd-body{inset:0;width:100%;height:100%}
+.bd-hint{opacity:.13;filter:grayscale(1) brightness(.6)}
+.bd-on{animation:bd-in .35s ease}
+@keyframes bd-in{from{filter:brightness(1.35) drop-shadow(0 0 10px rgba(214,120,140,.8))}to{filter:none}}
+.bd-stage.done{box-shadow:0 0 0 3px var(--rose-600) inset}
+.bd-side{display:flex;flex-direction:column;gap:12px}
+.bd-back{align-self:flex-start;background:none;border:0;padding:0;color:var(--rose-600);font:inherit;font-size:13px;cursor:pointer}
+.bd-name{margin:0;font-size:14px;font-weight:700;color:var(--ink-900)}
+.bd-side .bd-lead{text-align:start;margin:0}
+.bd-table{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;padding:14px;border-radius:18px;
+  background:repeating-linear-gradient(45deg,#fbf5f2 0 12px,#f6ece8 12px 24px);border:1px solid var(--line)}
+.bd-piece{height:150px;min-width:0;overflow:visible;border:0;background:none;padding:6px;cursor:grab;display:grid;place-items:center;touch-action:none;
+  transform:rotate(var(--tilt));transition:transform .2s,opacity .2s}
+.bd-piece:hover{transform:rotate(0) scale(1.05)}
+.bd-piece img{max-width:100%;max-height:138px;object-fit:contain;pointer-events:none;filter:drop-shadow(0 4px 8px rgba(90,61,54,.2))}
+.bd-piece.lifted,.bd-piece.used{opacity:.15;cursor:default}
+.bd-count{margin:0;font-size:12.5px;color:var(--muted-500);text-align:center}
+.bd-ghost{position:fixed;left:0;top:0;z-index:1000;pointer-events:none;filter:drop-shadow(0 12px 20px rgba(90,61,54,.3))}
+.bd-win{background:#FDF2F5;border-radius:16px;padding:14px;text-align:center;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.bd-win strong{font-size:18px;color:var(--rose-600)}
+.bd-parts{display:flex;gap:8px;flex-wrap:wrap}
+.bd-parts button{display:flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);
+  background:#fff;font:inherit;font-size:13px;cursor:pointer}
+.bd-parts button.on{border-color:var(--rose-600);color:var(--rose-600);font-weight:700}
+.bd-parts i{width:16px;height:16px;border-radius:50%;border:1px solid rgba(0,0,0,.12)}
+.bd-palette{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.bd-palette button{aspect-ratio:1;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);cursor:pointer}
+.bd-palette button.on{box-shadow:0 0 0 2px var(--rose-600)}
+.bd-palette .bd-orig{grid-column:span 2;aspect-ratio:auto;border-radius:999px;background:#fff;font:inherit;font-size:12px;color:var(--ink-700)}
+.bd-actions{display:flex;gap:10px;flex-wrap:wrap}
+.bd-actions .btn{flex:1;min-width:140px}
+@media (max-width:760px){
+  /* phone: the pieces sit above the mannequin so both fit on screen while dragging */
+  .bd-wrap{grid-template-columns:1fr;gap:12px}
+  .bd-side{order:-1;gap:8px}
+  .bd-stage{height:min(54vh,480px);margin:0 auto}
+  .bd-table{grid-template-columns:repeat(4,1fr);padding:6px;gap:4px}
+  .bd-piece{height:92px;padding:2px}
+  .bd-piece img{max-height:86px}
+  .bd-pick{grid-template-columns:repeat(3,1fr)}
+}
+.bd-pick-title{font-size:16px;margin:22px 0 4px;text-align:start}
+.bd-pick-wrap .bd-pick-title:first-of-type{margin-top:0}
+.bd-sub{font-size:12.5px;color:var(--muted-500);margin:0 0 10px}
+.bd-final{position:absolute;inset:0;width:100%;height:100%;z-index:10;pointer-events:none;animation:bdFinalIn .45s ease both}
+@keyframes bdFinalIn{from{opacity:0}to{opacity:1}}
+.bd-final.bd-layer{animation:none}

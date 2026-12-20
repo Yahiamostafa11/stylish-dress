@@ -17,8 +17,10 @@ use Illuminate\Support\Facades\Route;
 | now (no coupon yet). $amnahiAuthUser / $amnahiCors come from routes/amnahi.php.
 */
 
-const STY_GAME_GRIDS = [3 => 20, 4 => 40, 5 => 70];          // grid size -> base points
-const STY_GAME_MIN_SECONDS = [3 => 3, 4 => 6, 5 => 10];      // faster than this isn't a real solve
+const STY_GAME_GRIDS = [1 => 30, 3 => 20, 4 => 40, 5 => 70];  // level -> base points (1 = 'design your dress': put the cut dress back on the mannequin; 3-5 = photo puzzle grid)
+const STY_GAME_MIN_SECONDS = [1 => 6, 3 => 3, 4 => 6, 5 => 10]; // faster than this isn't a real solve
+const STY_GAME_MIX_POINTS = 40;   // 'design your dress' combos: pieces of different dresses worn together (parts/manifest.json 'mixes')
+const STY_GAME_MIX_MIN_SECONDS = 6;
 const STY_GAME_MAX_DESIGNS = 50;
 
 RateLimiter::for('game', fn (Request $r) => Limit::perMinute(40)->by('game|' . $r->ip()));
@@ -45,6 +47,17 @@ function styGameSave(int $userId, array $s): void
     } else {
         DB::table('wp_usermeta')->insert(['user_id' => $userId, 'meta_key' => 'styliiiish_game', 'meta_value' => $json]);
     }
+}
+
+// How many combos the game has (parts/manifest.json, made on the PC and uploaded with the pieces).
+function styGameMixCount(): int
+{
+    return Cache::remember('game-mix-count', 600, function () {
+        $file = base_path('../wp-content/uploads/tryon/parts/manifest.json');
+        $m = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
+
+        return is_array($m['mixes'] ?? null) ? count($m['mixes']) : 0;
+    });
 }
 
 // Only dresses that are in the game (the try-on manifest made nightly on the VPS).
@@ -86,6 +99,15 @@ Route::post('/api/game/start', function (Request $request) use ($amnahiCors, $ga
     if (!$uid) {
         return $amnahiCors(response()->json(['message' => 'Unauthorized'], 401));
     }
+    if ($request->has('mix')) {
+        $mix = (int) $request->input('mix');
+        if ($mix < 0 || $mix >= styGameMixCount()) {
+            return $amnahiCors(response()->json(['message' => 'Invalid puzzle'], 422));
+        }
+        Cache::put("game-start|{$uid}|mix|{$mix}", microtime(true), 7200);
+
+        return $amnahiCors(response()->json(['ok' => true]));
+    }
     $dress = (int) $request->input('dress_id');
     $grid = (int) $request->input('grid');
     if (!isset(STY_GAME_GRIDS[$grid]) || !in_array($dress, styGameDressIds(), true)) {
@@ -100,6 +122,28 @@ Route::post('/api/game/solve', function (Request $request) use ($amnahiCors, $ga
     $uid = $gameAuth($request);
     if (!$uid) {
         return $amnahiCors(response()->json(['message' => 'Unauthorized'], 401));
+    }
+    if ($request->has('mix')) {
+        $mix = (int) $request->input('mix');
+        $started = ($mix >= 0 && $mix < styGameMixCount()) ? Cache::pull("game-start|{$uid}|mix|{$mix}") : null;
+        if (!$started) {
+            return $amnahiCors(response()->json(['message' => 'Puzzle not started'], 422));
+        }
+        $seconds = (int) round(microtime(true) - (float) $started);
+        if ($seconds < STY_GAME_MIX_MIN_SECONDS) {
+            return $amnahiCors(response()->json(['message' => 'Too fast'], 422));
+        }
+        $s = styGameLoad($uid);
+        $key = "mix-{$mix}";
+        $already = in_array($key, $s['solved'], true);
+        $awarded = $already ? 0 : STY_GAME_MIX_POINTS + max(0, 30 - intdiv($seconds, 10));
+        if (!$already) {
+            $s['points'] += $awarded;
+            $s['solved'][] = $key;
+        }
+        styGameSave($uid, $s);
+
+        return $amnahiCors($gameReply($s, ['awarded' => $awarded, 'already' => $already, 'seconds' => $seconds]));
     }
     $dress = (int) $request->input('dress_id');
     $grid = (int) $request->input('grid');
@@ -139,6 +183,27 @@ Route::post('/api/game/design', function (Request $request) use ($amnahiCors, $g
     }
     $s = styGameLoad($uid);
     $design = [];
+    // 'design your dress': a dress the player put back together, with her own colour per piece
+    if ($request->input('kind') === 'build') {
+        $isMix = $request->has('mix');
+        $dress = $isMix ? (int) $request->input('mix') : (int) $request->input('dress_id');
+        if (!in_array($isMix ? "mix-{$dress}" : "{$dress}-1", $s['solved'], true)) {
+            return $amnahiCors(response()->json(['message' => 'Put the dress together first'], 422));
+        }
+        $colors = [];
+        foreach (['bodice', 'sleeves', 'skirt'] as $part) {
+            $c = (string) $request->input("colors.$part", '');
+            if ($c !== '' && !preg_match('/^#[0-9a-fA-F]{6}$/', $c)) {
+                return $amnahiCors(response()->json(['message' => 'Invalid colour'], 422));
+            }
+            $colors[$part] = $c;
+        }
+        $design = ['kind' => 'build', ($isMix ? 'mix' : 'dress') => $dress, 'colors' => $colors, 'at' => time() * 1000];
+        $s['designs'] = array_slice(array_merge($s['designs'], [$design]), -STY_GAME_MAX_DESIGNS);
+        styGameSave($uid, $s);
+
+        return $amnahiCors($gameReply($s));
+    }
     foreach (['top', 'mid', 'skirt'] as $part) {
         $id = (int) $request->input($part);
         if (!in_array($id, $s['wardrobe'], true)) {
