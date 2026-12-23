@@ -5595,11 +5595,12 @@ Route::options('/api/{any}', fn () => response('', 204))
 // (TranslatePress' default language), with the Arabic in its dictionary table.
 // Looks each text up there when the client asks for lang=ar; anything without a
 // dictionary entry falls back to the original English.
-if (!function_exists('apiProductTranslator')) {
-    function apiProductTranslator(Request $request, array $texts): callable
+if (!function_exists('apiArabicMap')) {
+    // [English text => Arabic text] for the texts that have a translation.
+    function apiArabicMap(array $texts): array
     {
         $map = [];
-        if (apiRequestLang($request) === 'ar' && Schema::hasTable('wp_trp_dictionary_en_us_ar')) {
+        if (Schema::hasTable('wp_trp_dictionary_en_us_ar')) {
             $lookup = collect($texts)->map(fn ($t) => trim((string) $t))->filter()->unique()->values()->all();
             foreach (array_chunk($lookup, 200) as $chunk) {
                 DB::table('wp_trp_dictionary_en_us_ar')
@@ -5614,7 +5615,52 @@ if (!function_exists('apiProductTranslator')) {
             }
         }
 
+        return $map;
+    }
+
+    function apiProductTranslator(Request $request, array $texts): callable
+    {
+        $map = apiRequestLang($request) === 'ar' ? apiArabicMap($texts) : [];
+
         return fn (string $text): string => $map[trim($text)] ?? $text;
+    }
+
+    // One spelling for search: أ/إ/آ = ا, ى = ي, ة = ه, no tashkeel or tatweel, lower case.
+    function apiSearchText(string $text): string
+    {
+        $text = (string) preg_replace('/[\p{Mn}\x{0640}]+/u', '', mb_strtolower(apiCleanText($text)));
+
+        return strtr($text, ['أ' => 'ا', 'إ' => 'ا', 'آ' => 'ا', 'ٱ' => 'ا', 'ى' => 'ي', 'ة' => 'ه']);
+    }
+
+    // Ids of the products whose English or Arabic name has every word of the search. Names are kept for 5 minutes.
+    function apiSearchProductIds(string $search): array
+    {
+        $names = Cache::remember('catalog-search-names', 300, function () {
+            $titles = DB::table('wp_posts')->where('post_type', 'product')->where('post_status', 'publish')->pluck('post_title', 'ID');
+            $arabic = apiArabicMap($titles->all());
+
+            return $titles->map(fn ($t) => apiSearchText($t . ' ' . ($arabic[trim((string) $t)] ?? '')))->all();
+        });
+        $words = array_filter(preg_split('/\s+/u', apiSearchText($search)) ?: [], fn ($w) => $w !== '');
+        if (!$words) {
+            return [];
+        }
+
+        return array_keys(array_filter($names, fn ($name) => collect($words)->every(fn ($w) => str_contains($name, $w))));
+    }
+
+    // Discount fields. A discount is shown only when the price charged is really below the regular price. Products with
+    // variations carry their own prices; what is left on the parent is old data.
+    function apiSaleFields($price, $regular, bool $hasVariations): array
+    {
+        $onSale = !$hasVariations && is_numeric($price) && is_numeric($regular) && (float) $price > 0 && (float) $price < (float) $regular;
+
+        return [
+            'regular_price' => $onSale ? (float) $regular : (is_numeric($price) ? (float) $price : null),
+            'sale_price' => $onSale ? (float) $price : null,
+            'on_sale' => $onSale,
+        ];
     }
 }
 
@@ -5695,7 +5741,7 @@ Route::get('/api/products', function (Request $request) use ($apiCors, $apiWpBas
         });
 
     if ($search !== '') {
-        $query->where('p.post_title', 'like', '%' . $search . '%');
+        $query->whereIn('p.ID', apiSearchProductIds($search));
     }
 
     if ($category !== '') {
@@ -5793,7 +5839,10 @@ Route::get('/api/products', function (Request $request) use ($apiCors, $apiWpBas
     // "Kind" is derived from the condition slug (rent*, new*, everything else = used).
     $offersByProduct = [];
     $productIds = $rows->pluck('id')->map(fn ($i) => (int) $i)->all();
+    $withVariations = [];
     if ($productIds) {
+        $withVariations = DB::table('wp_posts')->whereIn('post_parent', $productIds)->where('post_type', 'product_variation')
+            ->where('post_status', 'publish')->distinct()->pluck('post_parent')->flip()->all();
         $offerRows = DB::table('wp_posts as v')
             ->join('wp_postmeta as cond', fn ($j) => $j->on('v.ID', '=', 'cond.post_id')->where('cond.meta_key', 'attribute_pa_product-condition'))
             ->leftJoin('wp_postmeta as v_price', fn ($j) => $j->on('v.ID', '=', 'v_price.post_id')->where('v_price.meta_key', '_price'))
@@ -5825,16 +5874,14 @@ Route::get('/api/products', function (Request $request) use ($apiCors, $apiWpBas
     }
 
     $rows = $rows
-        ->map(function ($row) use ($apiResolveImage, $wpBaseUrl, $trList, $offersByProduct) {
+        ->map(function ($row) use ($apiResolveImage, $wpBaseUrl, $trList, $offersByProduct, $withVariations) {
             return [
                 'id' => (int) $row->id,
                 'name' => apiCleanText($trList((string) $row->name)),
                 'slug' => (string) $row->slug,
                 'short_description' => apiCleanText($trList(trim((string) $row->short_description))),
                 'price' => $row->price !== null ? (float) $row->price : null,
-                'regular_price' => $row->regular_price !== null ? (float) $row->regular_price : null,
-                'sale_price' => $row->sale_price !== null ? (float) $row->sale_price : null,
-                'on_sale' => $row->sale_price !== null && $row->sale_price !== '' && $row->sale_price !== $row->regular_price,
+                ...apiSaleFields($row->price, $row->regular_price, isset($withVariations[$row->id])),
                 'image' => $apiResolveImage($row->image_guid, $row->image_file, $wpBaseUrl),
                 'image_thumb' => apiThumbUrl($row->image_meta, $row->image_file, $wpBaseUrl),
                 'offers' => $offersByProduct[(int) $row->id] ?? [],
@@ -5844,7 +5891,7 @@ Route::get('/api/products', function (Request $request) use ($apiCors, $apiWpBas
         ->values();
 
     return $apiCors(response()->json(['data' => $rows, 'meta' => apiPageMeta($page, $perPage, $total)]));
-});
+})->middleware(\App\Http\Middleware\CatalogCache::class);
 
 // Dress-type categories for the Shop page's filter pills (e.g. "Bridesmaids'
 // Dresses", "Evening Dresses") — the brand's own WooCommerce product_cat
@@ -5868,7 +5915,7 @@ Route::get('/api/categories', function (Request $request) use ($apiCors) {
         ]);
 
     return $apiCors(response()->json(['data' => $rows]));
-});
+})->middleware(\App\Http\Middleware\CatalogCache::class);
 
 // pa_size is WooCommerce's global size attribute (XS/S/M/L/XL/XXL/3XL here).
 // Used by the "help me choose" popup's size step and by Shop's size filter.
@@ -5890,7 +5937,7 @@ Route::get('/api/sizes', function (Request $request) use ($apiCors) {
         ]);
 
     return $apiCors(response()->json(['data' => $rows]));
-});
+})->middleware(\App\Http\Middleware\CatalogCache::class);
 
 // Powers the "help me choose" popup's budget step: real quartile breakpoints
 // from what's actually in stock right now, rather than hardcoded EGP amounts
@@ -5960,7 +6007,7 @@ Route::get('/api/price-range', function (Request $request) use ($apiCors) {
         'max' => $round($prices->last()),
         'breakpoints' => [$round($percentile(0.33)), $round($percentile(0.66))],
     ]]));
-});
+})->middleware(\App\Http\Middleware\CatalogCache::class);
 
 Route::get('/api/products/{id}', function (Request $request, string $id) use ($apiCors, $apiWpBaseUrl, $apiResolveImage) {
     $wpBaseUrl = $apiWpBaseUrl($request);
@@ -6119,16 +6166,14 @@ Route::get('/api/products/{id}', function (Request $request, string $id) use ($a
             'description' => implode("\n\n", array_map($trDetail, $paragraphs)),
             'short_description' => apiCleanText($trDetail($shortPlain)),
             'price' => $row->price !== null ? (float) $row->price : null,
-            'regular_price' => $row->regular_price !== null ? (float) $row->regular_price : null,
-            'sale_price' => $row->sale_price !== null ? (float) $row->sale_price : null,
-            'on_sale' => $row->sale_price !== null && $row->sale_price !== '' && $row->sale_price !== $row->regular_price,
+            ...apiSaleFields($row->price, $row->regular_price, $variationRows->isNotEmpty()),
             'image' => $apiResolveImage($row->image_guid, $row->image_file, $wpBaseUrl),
             'gallery' => $gallery,
             'sizes' => $sizes,
             'offers' => $offers,
         ],
     ]));
-});
+})->middleware(\App\Http\Middleware\CatalogCache::class);
 
 require __DIR__ . '/amnahi.php';
 require __DIR__ . '/mobile.php';

@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { fetchCartCheck } from "../api/client";
 import { fbTrack, productParams } from "../lib/pixel";
 import { forgetPendingOrder, loadPendingOrder, pendingOrderState } from "../lib/pendingOrder";
 
@@ -64,6 +65,25 @@ export function CartProvider({ children }) {
     commit((prev) => prev.map((item) => (item.cartItemId === cartItemId ? { ...item, quantity: qty } : item)));
   };
 
+  // Prices and stock can change while a dress waits in the cart. Brings every line up to date;
+  // `priceWas` keeps the price she knew so the pages can say it changed.
+  const refreshCart = async () => {
+    const lines = loadCart();
+    if (!lines.length) return;
+    const now = await fetchCartCheck(lines).catch(() => null); // couldn't check: the server checks again when ordering
+    if (!now) return;
+    const byId = new Map(lines.map((item, i) => [item.cartItemId, now[i]]));
+    commit((prev) =>
+      prev.map((item) => {
+        const live = byId.get(item.cartItemId);
+        if (!live) return item;
+        const price = live.price ?? item.price;
+        const priceWas = item.priceWas ?? item.price;
+        return { ...item, price, priceWas: Number(priceWas) === Number(price) ? undefined : priceWas, gone: !live.available, max: live.max };
+      })
+    );
+  };
+
   // Looks up the order she was last sent to pay for. Paid: its dresses leave the cart (anything added since stays).
   const settlePendingOrder = async () => {
     const order = loadPendingOrder();
@@ -84,10 +104,11 @@ export function CartProvider({ children }) {
   }, []);
 
   const count = items.reduce((sum, item) => sum + item.quantity, 0);
+  const blocked = items.some((item) => item.gone || (item.max != null && item.quantity > item.max));
   const subtotal = items.reduce((sum, item) => sum + (Number(item.price) || 0) * item.quantity, 0);
 
   return (
-    <CartContext.Provider value={{ items, addItem, removeItem, updateQuantity, settlePendingOrder, count, subtotal }}>
+    <CartContext.Provider value={{ items, addItem, removeItem, updateQuantity, settlePendingOrder, refreshCart, blocked, count, subtotal }}>
       {children}
     </CartContext.Provider>
   );

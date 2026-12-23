@@ -7,13 +7,14 @@ import { useLanguage } from "../context/LanguageContext";
 import { useAuth } from "../context/AuthContext";
 import { useCurrency, CurrencyButton } from "../context/CurrencyContext";
 import { fbTrack } from "../lib/pixel";
+import { validPhone } from "../lib/phone";
 import { canReuse, fingerprint, savePendingOrder } from "../lib/pendingOrder";
 
 export default function Checkout() {
   const { t, lang } = useLanguage();
   const cur = useCurrency();
   const navigate = useNavigate();
-  const { items, subtotal, settlePendingOrder } = useCart();
+  const { items, subtotal, settlePendingOrder, refreshCart, blocked } = useCart();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const { user } = useAuth();
 
@@ -29,6 +30,13 @@ export default function Checkout() {
   const [status, setStatus] = useState("idle"); // idle | placing | redirecting | paid | error
   const [error, setError] = useState("");
   const [paidId, setPaidId] = useState(null);
+  const busy = useRef(false);
+  const [phoneBad, setPhoneBad] = useState(false);
+
+  useEffect(() => {
+    refreshCart();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per visit
+  }, []);
 
   // Back button from the payment page can restore this page as it was left: let her use the form again.
   useEffect(() => {
@@ -93,6 +101,11 @@ export default function Checkout() {
   // Prices shown in another currency: she confirms the card is charged in EGP before anything is created.
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (!validPhone(form.phone)) {
+      setPhoneBad(true);
+      document.getElementById("co-phone")?.focus();
+      return;
+    }
     if (cur.isForeign) {
       setConfirmOpen(true);
       return;
@@ -101,6 +114,8 @@ export default function Checkout() {
   };
 
   const placeOrder = async () => {
+    if (busy.current) return; // two clicks before the button is disabled
+    busy.current = true;
     setConfirmOpen(false);
     setStatus("placing");
     setError("");
@@ -111,6 +126,7 @@ export default function Checkout() {
           product_id: item.productId,
           variation_id: item.variationId ?? undefined,
           quantity: item.quantity,
+          price: item.price ?? undefined,
           measurements: item.measurements ?? undefined,
           custom_size: item.sizeType === "custom" ? true : undefined,
           notes: item.notes ?? undefined,
@@ -141,6 +157,9 @@ export default function Checkout() {
     } catch (err) {
       setStatus("error");
       setError(err.message || t("checkout.error"));
+      if (err.status === 409) refreshCart(); // sold out or a new price: show it
+    } finally {
+      busy.current = false;
     }
   };
 
@@ -175,11 +194,25 @@ export default function Checkout() {
                 <input required type="email" value={form.email} onChange={(e) => setField("email", e.target.value)} />
               </div>
             </div>
-            <div className="field">
-              <label><i>*</i>{t("checkout.phoneLabel")}</label>
+            <div className={`field${phoneBad ? " has-error" : ""}`}>
+              <label htmlFor="co-phone"><i>*</i>{t("checkout.phoneLabel")}</label>
               <div className="input-wrap">
-                <input required value={form.phone} onChange={(e) => setField("phone", e.target.value)} />
+                <input
+                  id="co-phone"
+                  required
+                  type="tel"
+                  autoComplete="tel"
+                  value={form.phone}
+                  onChange={(e) => {
+                    setField("phone", e.target.value);
+                    if (phoneBad) setPhoneBad(!validPhone(e.target.value));
+                  }}
+                  onBlur={() => setPhoneBad(form.phone !== "" && !validPhone(form.phone))}
+                  aria-invalid={phoneBad || undefined}
+                  aria-describedby={phoneBad ? "co-phone-err" : undefined}
+                />
               </div>
+              {phoneBad && <p className="field-error" id="co-phone-err" role="alert">{t("checkout.phoneError")}</p>}
             </div>
             <div className="field">
               <label htmlFor="co-state"><i>*</i>{t("checkout.stateLabel")}</label>
@@ -208,7 +241,13 @@ export default function Checkout() {
             <p style={{ color: "var(--rose-600)", fontSize: 13, marginBottom: 14 }}>{error}</p>
           )}
 
-          <button className="btn btn-rose" style={{ width: "100%" }} disabled={status === "placing"}>
+          {blocked && (
+            <p className="field-error" role="alert" style={{ marginBottom: 14 }}>
+              {t("checkout.blocked")} <Link to="/cart">{t("cart.title")}</Link>
+            </p>
+          )}
+
+          <button className="btn btn-rose" style={{ width: "100%" }} disabled={status === "placing" || blocked}>
             {status === "placing" ? t("checkout.placing") : t("checkout.placeOrder")}
           </button>
         </form>
@@ -217,7 +256,10 @@ export default function Checkout() {
           <h3>{t("checkout.orderSummary")}</h3>
           {items.map((item) => (
             <div className="checkout-summary-row" key={item.cartItemId}>
-              <span>{item.name} × {item.quantity}</span>
+              <span>
+                {item.name} × {item.quantity}
+                {item.priceWas != null && <small className="field-error" style={{ display: "block" }}>{t("cart.priceChanged").replace("{old}", cur.egp(item.priceWas))}</small>}
+              </span>
               <strong>
                 {cur.egp((item.price || 0) * item.quantity)}
                 {cur.isForeign && <small className="cur-approx">{cur.show((item.price || 0) * item.quantity)}</small>}

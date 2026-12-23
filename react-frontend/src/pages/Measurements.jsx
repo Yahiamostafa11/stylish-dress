@@ -43,7 +43,9 @@ export default function Measurements() {
   const sizeOptions = offer ? offer.variations.filter((v) => v.label) : product?.sizes ?? [];
   const hasReadySizes = sizeOptions.length > 0;
   // A custom-measurements line is still booked on a variation of the chosen offer so it is charged the right price.
-  const offerVariation = offer ? offer.variations.find((v) => v.in_stock) ?? offer.variations[0] : null;
+  const offerVariation = offer ? offer.variations.find((v) => v.in_stock && v.price === offer.price) ?? offer.variations[0] : null;
+  const choices = offer ? offer.variations : sizeOptions;
+  const soldOut = choices.length > 0 && !choices.some((v) => v.in_stock);
   const [sizeType, setSizeType] = useState("custom");
   const [selectedVariationId, setSelectedVariationId] = useState(null);
   const [unit, setUnit] = useState("cm");
@@ -54,11 +56,12 @@ export default function Measurements() {
   const [guideOpen, setGuideOpen] = useState(false);
   const [notes, setNotes] = useState("");
   const [confirmed, setConfirmed] = useState(false);
+  const [askConfirm, setAskConfirm] = useState(false); // she pressed "add" without ticking the review box
 
   useEffect(() => {
     if (sizeOptions.length) {
       setSizeType("ready");
-      setSelectedVariationId(sizeOptions.find((s) => s.in_stock)?.variation_id ?? sizeOptions[0].variation_id);
+      setSelectedVariationId(sizeOptions.find((s) => s.in_stock)?.variation_id ?? null);
     } else {
       setSizeType("custom");
       setSelectedVariationId(null);
@@ -68,12 +71,12 @@ export default function Measurements() {
 
   const setField = (key, val) => setValues((v) => ({ ...v, [key]: { raw: val, unit } }));
   const selectedSize = sizeOptions.find((s) => s.variation_id === selectedVariationId);
-  const canSubmit = confirmed && (sizeType === "custom" || !!selectedVariationId);
 
   const unitLabel = unit === "cm" ? t("measurements.unitCm") : t("measurements.unitIn");
   const hasErrors = sizeType === "custom" && FIELDS.some((f) => touched[f.key] && !isValid(f, values[f.key]));
 
   const handleAddToCart = () => {
+    if (soldOut || (sizeType === "ready" && !selectedSize?.in_stock)) return;
     if (sizeType === "custom") {
       const firstBad = FIELDS.find((f) => !isValid(f, values[f.key]));
       if (firstBad) {
@@ -81,6 +84,11 @@ export default function Measurements() {
         document.getElementById(`m-${firstBad.key}`)?.focus();
         return;
       }
+    }
+    if (!confirmed) {
+      setAskConfirm(true);
+      document.getElementById("m-confirm")?.focus();
+      return;
     }
     const measurements =
       sizeType === "custom"
@@ -142,7 +150,7 @@ export default function Measurements() {
                 <b>{cur.show(offer.price)}</b> ({offer.label})
               </p>
             )}
-            <span className="tag" style={{ position: "static", display: "inline-block" }}>{t("measurements.onSale")}</span>
+            {product.on_sale && <span className="tag" style={{ position: "static", display: "inline-block" }}>{t("measurements.onSale")}</span>}
           </div>
         </div>
 
@@ -242,13 +250,15 @@ export default function Measurements() {
         </div>
 
         <label className="check-row">
-          <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
+          <input id="m-confirm" type="checkbox" aria-describedby={askConfirm && !confirmed ? "m-confirm-err" : undefined} checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
           {t("measurements.confirmCheck")}
         </label>
 
+        {askConfirm && !confirmed && <p className="field-error" id="m-confirm-err" role="alert">{t("measurements.confirmFirst")}</p>}
+        {soldOut && <p className="field-error" role="alert">{t("measurements.soldOut")}</p>}
         {hasErrors && <p className="field-error" role="alert">{t("measurements.fixErrors")}</p>}
 
-        <button className="btn btn-rose" style={{ width: "100%" }} disabled={!canSubmit} onClick={handleAddToCart}>
+        <button className="btn btn-rose" style={{ width: "100%" }} disabled={soldOut} onClick={handleAddToCart}>
           {t("measurements.reviewOrder")}
           <svg className="dir-arrow" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M11 18l-6-6 6-6" /></svg>
         </button>

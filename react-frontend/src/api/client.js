@@ -226,6 +226,13 @@ export function fetchOrderState(orderId, orderKey) {
   return postJson("/order-status", { order_id: orderId, order_key: orderKey }).then((r) => r.state);
 }
 
+// Today's price and stock for each cart line, in the same order: [{ price, available, max }].
+export function fetchCartCheck(items) {
+  return postJson("/cart-check", {
+    items: items.map((i) => ({ product_id: i.productId, variation_id: i.variationId ?? undefined })),
+  }).then((r) => r.data);
+}
+
 export function submitCheckout({ customer, items, display_currency }) {
   return postJson("/checkout", { customer, items, display_currency }, { auth: !!getToken() });
 }

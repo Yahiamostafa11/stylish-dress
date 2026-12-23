@@ -4,11 +4,21 @@ import { fetchCategories, fetchSizes, fetchPriceRange } from "../api/client";
 import { CATEGORY_LABEL_KEYS } from "./CategoryPills";
 import { useLanguage } from "../context/LanguageContext";
 
+// Opens by itself until she closes it or uses it once; after that only from the round button.
+const SEEN_KEY = "styliiiish_discovery_seen";
+const wasSeen = () => {
+  try {
+    return localStorage.getItem(SEEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+
 export default function DiscoveryPopup() {
   const { t } = useLanguage();
   const navigate = useNavigate();
-  const [open, setOpen] = useState(true);
-  const [minimized, setMinimized] = useState(false);
+  const [open, setOpen] = useState(() => !wasSeen());
+  const [minimized, setMinimized] = useState(wasSeen);
 
   const [categories, setCategories] = useState([]);
   const [sizes, setSizes] = useState([]);
@@ -20,25 +30,33 @@ export default function DiscoveryPopup() {
   const [step, setStep] = useState(0);
 
   useEffect(() => {
+    if (!open || categories.length) return;
     fetchCategories().then(setCategories).catch(() => setCategories([]));
     fetchSizes().then(setSizes).catch(() => setSizes([]));
     fetchPriceRange().then(setPriceRange).catch(() => setPriceRange(null));
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loaded once, when first opened
+  }, [open]);
 
+  // Prices are whole pounds; each one belongs to exactly one range.
   const budgetBuckets = (() => {
     if (!priceRange || priceRange.breakpoints.length < 2) return [];
     const [low, high] = priceRange.breakpoints;
     const egp = t("amnahi.currency");
     return [
-      { key: "under", min: "", max: low, label: `${t("discovery.under")} ${low.toLocaleString()} ${egp}` },
+      { key: "under", min: "", max: low - 1, label: `${t("discovery.under")} ${low.toLocaleString()} ${egp}` },
       { key: "mid", min: low, max: high, label: `${low.toLocaleString()}–${high.toLocaleString()} ${egp}` },
-      { key: "over", min: high, max: "", label: `${t("discovery.over")} ${high.toLocaleString()} ${egp}` },
+      { key: "over", min: high + 1, max: "", label: `${t("discovery.over")} ${high.toLocaleString()} ${egp}` },
     ];
   })();
 
   const cancel = () => {
     setOpen(false);
     setMinimized(true);
+    try {
+      localStorage.setItem(SEEN_KEY, "1");
+    } catch {
+      // storage unavailable: it will open again next time
+    }
   };
 
   const reopen = () => {
@@ -48,8 +66,7 @@ export default function DiscoveryPopup() {
 
   const goSell = () => {
     navigate("/sell");
-    setOpen(false);
-    setMinimized(true);
+    cancel();
   };
 
   const showResults = () => {
@@ -59,8 +76,7 @@ export default function DiscoveryPopup() {
     if (budget?.min) params.set("min_price", String(budget.min));
     if (budget?.max) params.set("max_price", String(budget.max));
     navigate(`/shop?${params.toString()}`);
-    setOpen(false);
-    setMinimized(true);
+    cancel();
   };
 
   if (minimized) {

@@ -112,6 +112,49 @@ foreach (['name', 'email', 'phone', 'address_1', 'city'] as $field) {
     }
 }
 
+// Everything is checked before an order exists, so a refused order leaves nothing behind.
+$isEn = ($payload['lang'] ?? 'ar') === 'en';
+$say = fn (string $ar, string $en): string => $isEn ? $en : $ar;
+$gone = $say('في فستان في السلة مبقاش متوفر. راجعي السلة وشيليه عشان تكملي.', 'A dress in your cart is no longer available. Remove it from the cart to continue.');
+$lineProducts = [];
+$wanted = []; // stock owner id => pieces asked for, over all lines
+foreach ($items as $i => $line) {
+    $productId = (int) ($line['product_id'] ?? 0);
+    $variationId = (int) ($line['variation_id'] ?? 0);
+    $quantity = max(1, (int) ($line['quantity'] ?? 1));
+    $parent = $productId ? wc_get_product($productId) : null;
+    $product = $variationId ? wc_get_product($variationId) : $parent;
+
+    if ($variationId && (!$product || $product->get_parent_id() !== $productId)) {
+        bridge_fail(422, "variation_id $variationId does not belong to product_id $productId");
+    }
+    // Drafts, deleted dresses and customers' own listings (امنحي) are not sold here.
+    if (!$parent || $parent->is_type('variation') || $parent->get_status() !== 'publish' || $product->get_status() !== 'publish'
+        || has_term('amnahi', 'product_cat', $productId) || $product->get_price() === '') {
+        bridge_fail(409, $gone);
+    }
+    // Rent / new / used have different prices: the order must say which one.
+    if (!$variationId && $parent->is_type('variable') && count(array_filter($parent->get_variation_attributes()['pa_product-condition'] ?? [])) > 1) {
+        bridge_fail(422, $say('اختاري نوع الفستان (إيجار أو شراء) الأول.', 'Choose how you want the dress (rent or buy) first.'));
+    }
+    if (!$product->is_in_stock()) {
+        bridge_fail(409, $gone);
+    }
+    if ($product->managing_stock() && !$product->backorders_allowed()) {
+        $owner = $product->get_stock_managed_by_id();
+        $wanted[$owner] = ($wanted[$owner] ?? 0) + $quantity;
+        $left = (int) $product->get_stock_quantity();
+        if ($wanted[$owner] > $left) {
+            bridge_fail(409, $say("الكمية المطلوبة أكتر من المتاح: فاضل $left بس من فستان في السلة.", "Only $left left of a dress in your cart."));
+        }
+    }
+    if (isset($line['price']) && abs((float) $line['price'] - (float) $product->get_price()) > 0.009) {
+        bridge_fail(409, $say('سعر فستان في السلة اتغير. راجعي السعر الجديد وبعدين كملي.', 'The price of a dress in your cart has changed. Check the new price, then continue.'));
+    }
+    $lineProducts[$i] = $product;
+}
+
+$order = null;
 try {
     $order = wc_create_order();
 
@@ -138,7 +181,7 @@ try {
     $order->set_address($address, 'billing');
     $order->set_address($address, 'shipping');
 
-    foreach ($items as $line) {
+    foreach ($items as $i => $line) {
         $productId = isset($line['product_id']) ? (int) $line['product_id'] : 0;
         $variationId = isset($line['variation_id']) ? (int) $line['variation_id'] : 0;
         $quantity = isset($line['quantity']) ? max(1, (int) $line['quantity']) : 1;
@@ -148,22 +191,11 @@ try {
         // variation products directly and records the size attribute on the
         // order line automatically. A "custom measurements" line has no
         // variation_id and adds the parent/simple product instead.
-        if ($variationId) {
-            $variation = wc_get_product($variationId);
-            if (!$variation || $variation->get_parent_id() !== $productId) {
-                bridge_fail(422, "variation_id $variationId does not belong to product_id $productId");
-            }
-            $product = $variation;
-        } else {
-            $product = $productId ? wc_get_product($productId) : null;
-        }
-
-        if (!$product) {
-            bridge_fail(422, "Unknown product_id: $productId");
-        }
+        $product = $lineProducts[$i];
 
         $itemId = $order->add_product($product, $quantity);
         if (!$itemId) {
+            $order->delete(true);
             bridge_fail(500, "Could not add product $productId to the order");
         }
 
@@ -237,5 +269,8 @@ try {
     echo $result;
 } catch (Throwable $e) {
     error_log('[wc-order-bridge] ' . $e->getMessage());
+    if ($order instanceof WC_Order && $order->get_id()) {
+        $order->delete(true);
+    }
     bridge_fail(500, 'Order creation failed: ' . $e->getMessage());
 }
