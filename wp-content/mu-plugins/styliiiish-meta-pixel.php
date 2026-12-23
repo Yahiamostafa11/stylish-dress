@@ -2,7 +2,8 @@
 /**
  * Meta Pixel 1174407955432554 (media buyer) on the WooCommerce thank-you page: sends Purchase with the real
  * order total. The React storefront sends every other event (see react-frontend/src/lib/pixel.js).
- * Runs beside the Facebook for WooCommerce plugin's own pixel without touching it (trackSingle = only this pixel).
+ * The Facebook for WooCommerce plugin's own pixel (old id 1264680378888335) is switched off below; the plugin keeps
+ * syncing the product catalog. trackSingle = only this pixel.
  * eventID = order id, so a refresh of the page is not counted twice.
  */
 if (!defined('ABSPATH')) {
@@ -10,6 +11,9 @@ if (!defined('ABSPATH')) {
 }
 
 const STY_META_PIXEL_ID = '1174407955432554';
+
+// One pixel only: stop the plugin's pixel/events (catalog sync is not affected).
+add_filter('facebook_for_woocommerce_integration_pixel_enabled', '__return_false');
 
 add_action('wp_footer', function () {
     if (!function_exists('is_order_received_page') || !is_order_received_page()) {
