@@ -1,6 +1,7 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 import Header from "./components/Header";
 import PageTracker from "./components/PageTracker";
+import PageTitle from "./components/PageTitle";
 import Footer from "./components/Footer";
 import TipsWidget from "./components/TipsWidget";
 import DiscoveryPopup from "./components/DiscoveryPopup";
@@ -39,6 +40,7 @@ export default function App() {
   return (
     <>
       <PageTracker />
+      <PageTitle />
       <Header />
       <Routes>
         <Route path="/" element={<Home />} />

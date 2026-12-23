@@ -5,6 +5,7 @@ export const META_PIXEL_ID = "1174407955432554";
 // Meta's standard loader, run from the bundle (the site CSP blocks inline scripts).
 (function loadPixel(w, d) {
   if (typeof w === "undefined" || w.fbq) return;
+  if (!/(^|\.)styliiiish\.com$/.test(w.location.hostname)) return; // local previews must not reach the real pixel
   const n = (w.fbq = function () {
     n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments);
   });

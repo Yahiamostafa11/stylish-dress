@@ -86,12 +86,7 @@ export default function CatalogPage({ eyebrowKey, titleKey, subtitleKey, limit =
     setParams(next);
   };
 
-  const clearDiscoveryFilters = () => {
-    const next = {};
-    if (urlSearch) next.search = urlSearch;
-    if (urlCategory) next.category = urlCategory;
-    setParams(next);
-  };
+  const clearAllFilters = () => setParams({});
 
   return (
     <div className="wrap page">
@@ -115,7 +110,7 @@ export default function CatalogPage({ eyebrowKey, titleKey, subtitleKey, limit =
       {hasDiscoveryFilters && (
         <p className="discovery-active">
           {t("discovery.filtersActive")}
-          <button type="button" onClick={clearDiscoveryFilters}>{t("discovery.clear")}</button>
+          <button type="button" onClick={clearAllFilters}>{t("discovery.clear")}</button>
         </p>
       )}
 

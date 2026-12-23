@@ -4,20 +4,7 @@ import { fetchProduct } from "../api/client";
 import { useLanguage } from "../context/LanguageContext";
 import { useCart } from "../context/CartContext";
 import { useCurrency } from "../context/CurrencyContext";
-
-const FIELD_KEYS = [
-  { key: "chest", labelKey: "measurements.field.chest", value: "96" },
-  { key: "waist", labelKey: "measurements.field.waist", value: "78" },
-  { key: "hips", labelKey: "measurements.field.hips", value: "104" },
-  { key: "shoulderWidth", labelKey: "measurements.field.shoulderWidth", value: "39" },
-  { key: "upperArm", labelKey: "measurements.field.upperArm", value: "31" },
-  { key: "sleeveLength", labelKey: "measurements.field.sleeveLength", value: "58" },
-  { key: "wrist", labelKey: "measurements.field.wrist", value: "17" },
-  { key: "shoulderToWaist", labelKey: "measurements.field.shoulderToWaist", value: "42" },
-  { key: "dressLength", labelKey: "measurements.field.dressLength", value: "145" },
-  { key: "bodyLength", labelKey: "measurements.field.bodyLength", value: "168" },
-  { key: "heelHeight", labelKey: "measurements.field.heelHeight", value: "5" },
-];
+import { FIELDS, convert, isValid, shown } from "../lib/measurements";
 
 const STEP_KEYS = ["measurements.step1", "measurements.step2", "measurements.step3"];
 
@@ -61,8 +48,10 @@ export default function Measurements() {
   const [selectedVariationId, setSelectedVariationId] = useState(null);
   const [unit, setUnit] = useState("cm");
   const [values, setValues] = useState(
-    Object.fromEntries(FIELD_KEYS.map((f) => [f.key, f.value]))
+    Object.fromEntries(FIELDS.map((f) => [f.key, { raw: "", unit: "cm" }]))
   );
+  const [touched, setTouched] = useState({}); // fields she has left: only those show an error
+  const [guideOpen, setGuideOpen] = useState(false);
   const [notes, setNotes] = useState("");
   const [confirmed, setConfirmed] = useState(false);
 
@@ -77,14 +66,25 @@ export default function Measurements() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [product, offer?.slug]);
 
-  const setField = (key, val) => setValues((v) => ({ ...v, [key]: val }));
+  const setField = (key, val) => setValues((v) => ({ ...v, [key]: { raw: val, unit } }));
   const selectedSize = sizeOptions.find((s) => s.variation_id === selectedVariationId);
   const canSubmit = confirmed && (sizeType === "custom" || !!selectedVariationId);
 
+  const unitLabel = unit === "cm" ? t("measurements.unitCm") : t("measurements.unitIn");
+  const hasErrors = sizeType === "custom" && FIELDS.some((f) => touched[f.key] && !isValid(f, values[f.key]));
+
   const handleAddToCart = () => {
+    if (sizeType === "custom") {
+      const firstBad = FIELDS.find((f) => !isValid(f, values[f.key]));
+      if (firstBad) {
+        setTouched(Object.fromEntries(FIELDS.map((f) => [f.key, true])));
+        document.getElementById(`m-${firstBad.key}`)?.focus();
+        return;
+      }
+    }
     const measurements =
       sizeType === "custom"
-        ? Object.fromEntries(FIELD_KEYS.map((f) => [t(f.labelKey), `${values[f.key]} ${unit === "cm" ? t("measurements.unitCm") : t("measurements.unitIn")}`]))
+        ? Object.fromEntries(FIELDS.map((f) => [t(`measurements.field.${f.key}`), `${shown(values[f.key], unit)} ${unitLabel}`]))
         : { [t("measurements.sizeLabel")]: selectedSize?.label };
 
     const customOnOffer = sizeType === "custom" && offerVariation;
@@ -181,23 +181,57 @@ export default function Measurements() {
             <div className="guide-box">
               <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#3F7160" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="8" width="18" height="8" rx="2" /><path d="M7 8v3M11 8v3M15 8v3" /></svg>
               <p>{t("measurements.guideText")}</p>
-              <a href="#guide">{t("measurements.guideLink")}</a>
+              <button type="button" aria-expanded={guideOpen} aria-controls="measure-guide" onClick={() => setGuideOpen((o) => !o)}>
+                {t("measurements.guideLink")}
+              </button>
             </div>
+            {guideOpen && (
+              <div className="measure-guide" id="measure-guide">
+                <p>{t("measurements.guideIntro")}</p>
+                <dl>
+                  {FIELDS.map((f) => (
+                    <div key={f.key}>
+                      <dt>{t(`measurements.field.${f.key}`)}</dt>
+                      <dd>{t(`measurements.guide.${f.key}`)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
 
             <div className="field-grid">
-              {FIELD_KEYS.map((f) => (
-                <div className="field" key={f.key}>
-                  <label><i>*</i>{t(f.labelKey)}</label>
-                  <div className="input-wrap">
-                    <input
-                      type="number"
-                      value={values[f.key]}
-                      onChange={(e) => setField(f.key, e.target.value)}
-                    />
-                    <span className="unit">{unit === "cm" ? t("measurements.unitCm") : t("measurements.unitIn")}</span>
+              {FIELDS.map((f) => {
+                const bad = touched[f.key] && !isValid(f, values[f.key]);
+                return (
+                  <div className={`field${bad ? " has-error" : ""}`} key={f.key}>
+                    <label htmlFor={`m-${f.key}`}><i>*</i>{t(`measurements.field.${f.key}`)}</label>
+                    <div className="input-wrap">
+                      <input
+                        id={`m-${f.key}`}
+                        type="number"
+                        inputMode="decimal"
+                        step="any"
+                        min="0"
+                        placeholder={t("measurements.example").replace("{n}", convert(f.example, "cm", unit))}
+                        value={shown(values[f.key], unit)}
+                        onChange={(e) => setField(f.key, e.target.value)}
+                        onBlur={() => setTouched((v) => ({ ...v, [f.key]: true }))}
+                        aria-invalid={bad || undefined}
+                        aria-describedby={bad ? `m-${f.key}-err` : undefined}
+                      />
+                      <span className="unit">{unitLabel}</span>
+                    </div>
+                    {bad && (
+                      <p className="field-error" id={`m-${f.key}-err`}>
+                        {t("measurements.rangeError")
+                          .replace("{min}", convert(f.min, "cm", unit))
+                          .replace("{max}", convert(f.max, "cm", unit))
+                          .replace("{unit}", unitLabel)}
+                      </p>
+                    )}
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </>
         )}
@@ -211,6 +245,8 @@ export default function Measurements() {
           <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
           {t("measurements.confirmCheck")}
         </label>
+
+        {hasErrors && <p className="field-error" role="alert">{t("measurements.fixErrors")}</p>}
 
         <button className="btn btn-rose" style={{ width: "100%" }} disabled={!canSubmit} onClick={handleAddToCart}>
           {t("measurements.reviewOrder")}

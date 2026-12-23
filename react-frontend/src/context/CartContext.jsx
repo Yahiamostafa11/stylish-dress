@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { fbTrack, productParams } from "../lib/pixel";
 
 const CartContext = createContext(null);
@@ -17,18 +17,37 @@ function loadCart() {
 export function CartProvider({ children }) {
   const [items, setItems] = useState(loadCart);
 
-  useEffect(() => {
+  const latest = useRef(items);
+  const storageOk = useRef(true);
+
+  // Every tab shares one saved cart. Changes start from the saved copy, not from this tab's memory: a tab
+  // opened earlier would otherwise write its old cart back and bring removed dresses with it.
+  const commit = (change) => {
+    const next = change(storageOk.current ? loadCart() : latest.current);
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     } catch {
-      // ignore write failures (private mode / storage disabled)
+      storageOk.current = false; // private mode / storage disabled: keep the cart in memory only
     }
-  }, [items]);
+    latest.current = next;
+    setItems(next);
+  };
+
+  // Another tab changed the cart: show the same thing here.
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key !== STORAGE_KEY && e.key !== null) return;
+      latest.current = loadCart();
+      setItems(latest.current);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
   const addItem = ({ productId, variationId = null, name, image, price, quantity = 1, measurements = null, sizeType = null, unit = null, notes = "" }) => {
     const cartItemId = `${productId}-${Date.now()}`;
     fbTrack("AddToCart", productParams(productId, (Number(price) || 0) * quantity, name, { num_items: quantity }));
-    setItems((prev) => [
+    commit((prev) => [
       ...prev,
       { cartItemId, productId, variationId, name, image, price, quantity, measurements, sizeType, unit, notes },
     ]);
@@ -36,15 +55,15 @@ export function CartProvider({ children }) {
   };
 
   const removeItem = (cartItemId) => {
-    setItems((prev) => prev.filter((item) => item.cartItemId !== cartItemId));
+    commit((prev) => prev.filter((item) => item.cartItemId !== cartItemId));
   };
 
   const updateQuantity = (cartItemId, quantity) => {
     const qty = Math.max(1, Number(quantity) || 1);
-    setItems((prev) => prev.map((item) => (item.cartItemId === cartItemId ? { ...item, quantity: qty } : item)));
+    commit((prev) => prev.map((item) => (item.cartItemId === cartItemId ? { ...item, quantity: qty } : item)));
   };
 
-  const clearCart = () => setItems([]);
+  const clearCart = () => commit(() => []);
 
   const count = items.reduce((sum, item) => sum + item.quantity, 0);
   const subtotal = items.reduce((sum, item) => sum + (Number(item.price) || 0) * item.quantity, 0);

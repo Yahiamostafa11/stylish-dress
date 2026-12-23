@@ -40,6 +40,12 @@ export default function ProductDetail() {
     };
   }, [id, lang]);
 
+  useEffect(() => {
+    if (product?.name) {
+      document.title = lang === "ar" ? `${product.name} | فساتين Styliiiish في مصر` : `${product.name} | Styliiiish Dresses in Egypt`;
+    }
+  }, [product, lang]);
+
   if (status === "loading") {
     return <div className="wrap page"><p className="state-msg">{t("product.detailLoading")}</p></div>;
   }

@@ -35,6 +35,38 @@ function bridge_clean_all_buffers(): void {
     }
 }
 
+/**
+ * WooCommerce's own flat-rate shipping for this order's governorate (cheapest if a zone has several).
+ * Null when the zone has none.
+ */
+function bridge_shipping_rate(WC_Order $order, string $country, string $state, string $city): ?WC_Shipping_Rate {
+    $contents = [];
+    $cost = 0;
+    foreach ($order->get_items() as $id => $item) {
+        $contents[$id] = ['data' => $item->get_product(), 'quantity' => $item->get_quantity(), 'line_total' => (float) $item->get_total()];
+        $cost += (float) $item->get_total();
+    }
+    $package = [
+        'contents' => $contents,
+        'contents_cost' => $cost,
+        'applied_coupons' => [],
+        'user' => ['ID' => 0],
+        'destination' => ['country' => $country, 'state' => $state, 'postcode' => '', 'city' => $city, 'address' => ''],
+    ];
+    $best = null;
+    foreach (WC_Shipping_Zones::get_zone_matching_package($package)->get_shipping_methods(true) as $method) {
+        if ($method->id !== 'flat_rate') {
+            continue;
+        }
+        foreach ($method->get_rates_for_package($package) as $rate) {
+            if ($best === null || (float) $rate->get_cost() < (float) $best->get_cost()) {
+                $best = $rate;
+            }
+        }
+    }
+    return $best;
+}
+
 function bridge_fail(int $httpCode, string $message): void {
     http_response_code($httpCode);
     bridge_clean_all_buffers();
@@ -92,6 +124,7 @@ try {
         'address_1'  => sanitize_text_field($customer['address_1']),
         'city'       => sanitize_text_field($customer['city']),
         'country'    => sanitize_text_field($customer['country'] ?? 'EG'),
+        'state'      => sanitize_text_field($customer['state'] ?? ''),
     ];
     // Laravel only sends customer_id after verifying the shopper's login token.
     // Not set as the order's customer yet: WooCommerce would then only let a logged-in WordPress user pay it,
@@ -160,6 +193,22 @@ try {
             $orderItem->add_meta_data(__('Notes', 'styliiiish'), sanitize_textarea_field((string) $line['notes']), true);
             $orderItem->save();
         }
+    }
+
+    // Shipping by governorate. The website always sends one; app versions that don't yet still create the order,
+    // with a note so the team knows the fee was not charged.
+    if ($address['state'] !== '') {
+        $rate = bridge_shipping_rate($order, $address['country'], $address['state'], $address['city']);
+        if (!$rate) {
+            $order->delete(true);
+            bridge_fail(422, 'We do not ship to this governorate yet.');
+        }
+        $shippingItem = new WC_Order_Item_Shipping();
+        $shippingItem->set_shipping_rate($rate);
+        $shippingItem->set_method_title('الشحن');
+        $order->add_item($shippingItem);
+    } else {
+        $order->add_order_note('لم يتم تحديد المحافظة: مصاريف الشحن غير مضافة على الطلب.');
     }
 
     // Display currency (prices shown to her in another currency; the charge is EGP). Set by Laravel from our own rates.

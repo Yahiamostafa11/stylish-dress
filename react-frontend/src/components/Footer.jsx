@@ -85,7 +85,6 @@ export default function Footer() {
 
       <div className="wrap footer-bottom">
         <span>© {year} Styliiiish. {t("footer.rights")}</span>
-        <span className="footer-note">{t("footer.note")}</span>
         <span className="footer-credit">
           {t("footer.designedBy")}{" "}
           <a href="https://zijtech.com/" target="_blank" rel="noopener">ZIJ Technologies</a>

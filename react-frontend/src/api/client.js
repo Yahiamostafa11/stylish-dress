@@ -222,6 +222,11 @@ export function submitReview({ name, message }) {
 
 // ---- checkout ----
 
+// Shipping fee per governorate code, e.g. { EGC: 80 } (WooCommerce's shipping zones).
+export function fetchShippingFees() {
+  return get("/shipping-fees").then((r) => r.data);
+}
+
 export function submitCheckout({ customer, items, display_currency }) {
   return postJson("/checkout", { customer, items, display_currency }, { auth: !!getToken() });
 }

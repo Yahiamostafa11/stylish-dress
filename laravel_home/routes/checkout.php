@@ -4,6 +4,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 
@@ -39,6 +40,43 @@ RateLimiter::for('checkout', fn (Request $r) => [
     Limit::perHour(6)->by('checkout-phone|' . preg_replace('/\D+/', '', (string) $r->input('customer.phone'))),
 ]);
 
+/**
+ * Shipping fee per Egyptian governorate, straight from WooCommerce's shipping zones: ['EGC' => 80.0, ...].
+ * For display on the checkout page; the order itself is priced by WooCommerce in wc-order-bridge.php.
+ * A governorate whose cost is a formula (not a plain number) is left out.
+ */
+function styShippingFees(): array
+{
+    return Cache::remember('sty-shipping-fees', 300, function () {
+        $rows = DB::table('wp_woocommerce_shipping_zones as z')
+            ->join('wp_woocommerce_shipping_zone_locations as l', 'l.zone_id', '=', 'z.zone_id')
+            ->join('wp_woocommerce_shipping_zone_methods as m', 'm.zone_id', '=', 'z.zone_id')
+            ->where('l.location_type', 'state')->where('l.location_code', 'like', 'EG:%')
+            ->where('m.is_enabled', 1)->where('m.method_id', 'flat_rate')
+            ->orderBy('z.zone_order')->orderBy('z.zone_id')->orderBy('m.method_order')
+            ->get(['l.location_code', 'm.instance_id']);
+
+        $fees = [];
+        $costs = [];
+        foreach ($rows as $row) {
+            $id = (int) $row->instance_id;
+            if (!array_key_exists($id, $costs)) {
+                $settings = @unserialize((string) DB::table('wp_options')
+                    ->where('option_name', "woocommerce_flat_rate_{$id}_settings")->value('option_value'), ['allowed_classes' => false]);
+                $costs[$id] = is_array($settings) ? trim((string) ($settings['cost'] ?? '')) : '';
+            }
+            $state = substr($row->location_code, 3);
+            if (is_numeric($costs[$id]) && !isset($fees[$state])) {
+                $fees[$state] = (float) $costs[$id];
+            }
+        }
+
+        return $fees;
+    });
+}
+
+Route::get('/api/shipping-fees', fn () => $checkoutCors(response()->json(['data' => (object) styShippingFees()])));
+
 Route::options('/api/checkout', function () use ($checkoutCors) {
     return $checkoutCors(response()->json([], 204));
 });
@@ -50,12 +88,24 @@ Route::post('/api/checkout', function (Request $request) use ($checkoutCors, $am
         'customer.phone' => ['required', 'string', 'max:30'],
         'customer.address_1' => ['required', 'string', 'max:255'],
         'customer.city' => ['required', 'string', 'max:100'],
+        // WooCommerce governorate code; decides the shipping fee. Optional only for app versions that don't send it yet.
+        'customer.state' => ['nullable', 'string', 'regex:/^EG[A-Z]{1,4}$/'],
         'customer.country' => ['nullable', 'string', 'max:2'],
         'items' => ['required', 'array', 'min:1'],
         'items.*.product_id' => ['required', 'integer', 'min:1'],
         'items.*.variation_id' => ['nullable', 'integer', 'min:1'],
         'items.*.quantity' => ['required', 'integer', 'min:1', 'max:20'],
         'items.*.measurements' => ['nullable', 'array'],
+        // "96 cm", "38 in", or a size name. A leading number must be a possible body measurement.
+        'items.*.measurements.*' => ['nullable', function ($attribute, $value, $fail) {
+            if (!is_scalar($value) || mb_strlen((string) $value) > 100) {
+                $fail('Invalid measurement.');
+            } elseif (preg_match('/^\s*([-−]?)\s*(\d+(?:\.\d+)?)/u', (string) $value, $m) && ($m[1] !== '' || (float) $m[2] > 250)) {
+                $fail(apiRequestLang(request()) === 'en'
+                    ? 'One of the measurements is not valid. Remove the dress from the cart and add it again with the right measurements.'
+                    : 'في مقاس مش صحيح. شيلي الفستان من السلة وضيفيه تاني بالمقاسات الصحيحة.');
+            }
+        }],
         'items.*.custom_size' => ['nullable', 'boolean'],
         'items.*.notes' => ['nullable', 'string', 'max:500'],
     ]);

@@ -54,6 +54,7 @@ export default function Cart() {
             <span>{t("cart.subtotal")}</span>
             <strong>{cur.show(subtotal)}</strong>
           </div>
+          <p className="cart-ship-note">{t("cart.shippingNote")}</p>
 
           <Link className="btn btn-rose" style={{ width: "100%" }} to="/checkout">
             {t("cart.checkoutCta")}

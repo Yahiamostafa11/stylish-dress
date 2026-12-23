@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { submitCheckout } from "../api/client";
+import { fetchShippingFees, submitCheckout } from "../api/client";
+import { GOVERNORATES } from "../config/governorates";
 import { useCart } from "../context/CartContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useAuth } from "../context/AuthContext";
@@ -20,6 +21,7 @@ export default function Checkout() {
     email: user?.email ?? "",
     phone: "",
     address_1: "",
+    state: "",
     city: "",
     country: "EG",
   });
@@ -39,6 +41,15 @@ export default function Checkout() {
       currency: "EGP",
     });
   }, [items, subtotal]);
+
+  // null = not loaded (or failed): the fee is then shown on the payment page. The server always works out the real one.
+  const [fees, setFees] = useState(null);
+  useEffect(() => {
+    fetchShippingFees().then(setFees).catch(() => {});
+  }, []);
+  const shipping = form.state && typeof fees?.[form.state] === "number" ? fees[form.state] : null;
+  const total = subtotal + (shipping ?? 0);
+  const shippingText = !form.state ? t("checkout.shippingPick") : shipping === null ? t("checkout.shippingLater") : shipping === 0 ? t("checkout.shippingFree") : cur.egp(shipping);
 
   const setField = (key, value) => setForm((f) => ({ ...f, [key]: value }));
 
@@ -134,6 +145,15 @@ export default function Checkout() {
               </div>
             </div>
             <div className="field">
+              <label htmlFor="co-state"><i>*</i>{t("checkout.stateLabel")}</label>
+              <div className="input-wrap">
+                <select id="co-state" required value={form.state} onChange={(e) => setField("state", e.target.value)}>
+                  <option value="">{t("checkout.statePlaceholder")}</option>
+                  {GOVERNORATES.map(([code, ar, en]) => <option key={code} value={code}>{lang === "ar" ? ar : en}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="field">
               <label><i>*</i>{t("checkout.cityLabel")}</label>
               <div className="input-wrap">
                 <input required value={form.city} onChange={(e) => setField("city", e.target.value)} />
@@ -167,11 +187,19 @@ export default function Checkout() {
               </strong>
             </div>
           ))}
+          <div className="checkout-summary-row">
+            <span>{t("checkout.subtotal")}</span>
+            <strong>{cur.egp(subtotal)}</strong>
+          </div>
+          <div className="checkout-summary-row">
+            <span>{t("checkout.shipping")}</span>
+            <strong>{shippingText}</strong>
+          </div>
           <div className="checkout-summary-row checkout-summary-total">
             <span>{t("currency.totalCharged")}</span>
             <strong>
-              {cur.egp(subtotal)}
-              {cur.isForeign && <small className="cur-approx">{cur.show(subtotal)}</small>}
+              {cur.egp(total)}
+              {cur.isForeign && <small className="cur-approx">{cur.show(total)}</small>}
             </strong>
           </div>
           <div className="cur-line">
@@ -194,11 +222,11 @@ export default function Checkout() {
           <div className="cur-dialog cur-confirm" role="alertdialog" aria-modal="true" aria-labelledby="cur-confirm-title">
             <h3 id="cur-confirm-title">{t("currency.confirmTitle")}</h3>
             <p className="cur-confirm-body">
-              {t("currency.confirmBody").replace("{approx}", cur.show(subtotal).replace("≈ ", "")).replace("{egp}", cur.egp(subtotal))}
+              {t("currency.confirmBody").replace("{approx}", cur.show(total).replace("≈ ", "")).replace("{egp}", cur.egp(total))}
             </p>
             <div className="cur-confirm-sum">
-              <div><span>{t("currency.totalCharged")}</span><strong>{cur.egp(subtotal)}</strong></div>
-              <div><span>{cur.currency}</span><strong>{cur.show(subtotal)}</strong></div>
+              <div><span>{t("currency.totalCharged")}</span><strong>{cur.egp(total)}</strong></div>
+              <div><span>{cur.currency}</span><strong>{cur.show(total)}</strong></div>
             </div>
             <p className="cur-confirm-bank">{t("currency.confirmBank")}</p>
             <p className="cur-confirm-q">{t("currency.confirmQuestion")}</p>
