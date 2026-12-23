@@ -181,11 +181,12 @@ $react_dist_dir = __DIR__ . '/react-dist';
 // The React shell loads only its own /assets bundle plus Meta's pixel script (connect.facebook.net, for the
 // media buyer). No inline scripts, so an injected <script> will not run. That is what keeps the login token
 // in the browser out of reach. Styles allow inline (React style={...}).
+// www.facebook.com in frame-src and form-action: the pixel sends its longer events through a form in a hidden frame.
 // Images may come from any https host (product photos / CDNs); API calls go to this site + IP-country lookup.
 define('STY_REACT_CSP', "default-src 'self'; script-src 'self' https://connect.facebook.net; style-src 'self' 'unsafe-inline'; "
     . "img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://ipapi.co https://www.facebook.com https://connect.facebook.net; "
-    . "frame-src 'none'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; "
-    . "form-action 'self' https://*.paymob.com; upgrade-insecure-requests");
+    . "frame-src https://www.facebook.com; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; "
+    . "form-action 'self' https://*.paymob.com https://www.facebook.com; upgrade-insecure-requests");
 
 // Dress pages and the sitemap need the database: Laravel answers them (laravel_home/routes/pages.php). A missing
 // dress gets a real 404, and the old /item/{slug} links (Google Shopping feed) move to /product/{id}.
