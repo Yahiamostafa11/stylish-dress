@@ -1,3 +1,12 @@
+# =====================================
+# PRIVATE FOLDERS: source code, logs and internal docs. PHP reads them from disk; browsers never need them.
+# Keep this block first, above the LiteSpeed and WordPress blocks.
+# =====================================
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteRule ^(laravel_home|docs|react-frontend)(/|$) - [F,L,NC]
+</IfModule>
+
 # BEGIN LSCACHE
 ## LITESPEED WP CACHE PLUGIN - Do not edit the contents of this block! ##
 <IfModule LiteSpeed>
