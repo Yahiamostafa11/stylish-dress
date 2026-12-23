@@ -5623,7 +5623,8 @@ if (!function_exists('apiProductTranslator')) {
 if (!function_exists('apiProductParagraphs')) {
     function apiProductParagraphs(string $html): array
     {
-        $parts = preg_split('/\R+|<\/(?:p|div|li|h[1-6])>|<br\s*\/?>/i', $html) ?: [];
+        // /u matters: without it \R also matches a byte inside the letter م and cuts the text there.
+        $parts = preg_split('/\R+|<\/(?:p|div|li|h[1-6])>|<br\s*\/?>/iu', $html) ?: [$html];
 
         return array_values(array_filter(array_map('apiCleanText', $parts), fn ($p) => $p !== ''));
     }
@@ -5634,7 +5635,7 @@ if (!function_exists('apiProductParagraphs')) {
 if (!function_exists('apiStripShortcodes')) {
     function apiStripShortcodes(string $text): string
     {
-        return (string) preg_replace('/\[\/?(?:contact-form(?:-7)?|contact-field|gallery|caption|embed|audio|video|playlist|products?|woocommerce_\w+|vc_\w+|et_pb_\w+|elementor-template)(?=[\s\/\]])[^\]]*\]/iu', ' ', $text);
+        return (string) preg_replace('/\[\/?(?:contact-form(?:-7)?|contact-field|gallery|caption|embed|audio|video|playlist|products?|woocommerce_\w+|vc_\w+|et_pb_\w+|elementor-template)(?=[\s\/\]])[^\]]*\]|\[contac[^\]]*$/iu', ' ', $text);
     }
 }
 
