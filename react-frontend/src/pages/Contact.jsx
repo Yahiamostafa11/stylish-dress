@@ -2,6 +2,7 @@ import { CONTACT_EMAIL } from "../config/site";
 import { useState } from "react";
 import { submitContact } from "../api/client";
 import { useLanguage } from "../context/LanguageContext";
+import { fbTrack } from "../lib/pixel";
 
 const CONTACT_KEYS = [
   {
@@ -49,6 +50,7 @@ export default function Contact() {
     setError("");
     try {
       await submitContact(form);
+      fbTrack("Contact");
       setSent(true);
     } catch (err) {
       setError(err.message || t("reviews.errorMsg"));

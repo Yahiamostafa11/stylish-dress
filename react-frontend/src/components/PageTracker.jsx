@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { trackPageview } from "../api/client";
+import { fbTrack } from "../lib/pixel";
 
 const OPT_OUT_KEY = "styliiiish_notrack";
 
@@ -10,6 +11,7 @@ export default function PageTracker() {
   const { pathname } = useLocation();
 
   useEffect(() => {
+    fbTrack("PageView");
     try {
       const params = new URLSearchParams(window.location.search);
       if (params.get("notrack") === "1") localStorage.setItem(OPT_OUT_KEY, "1");

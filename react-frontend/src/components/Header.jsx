@@ -5,6 +5,7 @@ import { useCart } from "../context/CartContext";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import { fetchManagerSession } from "../api/client";
+import { fbTrack } from "../lib/pixel";
 
 const NAV = [
   { href: "/", key: "nav.home" },
@@ -65,6 +66,7 @@ export default function Header() {
   const submitSearch = (e) => {
     e.preventDefault();
     const q = search.trim();
+    if (q) fbTrack("Search", { search_string: q });
     navigate(q ? `/shop?search=${encodeURIComponent(q)}` : "/shop");
   };
 

@@ -5,6 +5,7 @@ import { useAuth } from "../context/AuthContext";
 import AmnahiCard from "../components/AmnahiCard";
 import Reveal from "../components/Reveal";
 import { useLanguage } from "../context/LanguageContext";
+import { fbTrack } from "../lib/pixel";
 
 const MAX_IMAGES = 2;
 const MAX_IMAGE_MB = 5;
@@ -123,6 +124,7 @@ function SellForm() {
         dressType: form.dressType,
         images,
       });
+      fbTrack("Lead", { content_name: "sell-dress" });
       navigate(`/amnahi/${listing.id}`);
     } catch (err) {
       setError(err.message || t("sell.errorGeneric"));

@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { submitCheckout } from "../api/client";
 import { useCart } from "../context/CartContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useAuth } from "../context/AuthContext";
 import { useCurrency, CurrencyButton } from "../context/CurrencyContext";
+import { fbTrack } from "../lib/pixel";
 
 export default function Checkout() {
   const { t, lang } = useLanguage();
@@ -24,6 +25,20 @@ export default function Checkout() {
   });
   const [status, setStatus] = useState("idle"); // idle | placing | redirecting | error
   const [error, setError] = useState("");
+
+  // Meta Pixel: once per visit to the checkout page, with what is in the cart.
+  const initSent = useRef(false);
+  useEffect(() => {
+    if (initSent.current || items.length === 0) return;
+    initSent.current = true;
+    fbTrack("InitiateCheckout", {
+      content_ids: items.map((i) => String(i.productId)),
+      content_type: "product",
+      num_items: items.reduce((n, i) => n + i.quantity, 0),
+      value: subtotal,
+      currency: "EGP",
+    });
+  }, [items, subtotal]);
 
   const setField = (key, value) => setForm((f) => ({ ...f, [key]: value }));
 
@@ -71,6 +86,7 @@ export default function Checkout() {
       if (!result.pay_url) {
         throw new Error("no pay_url");
       }
+      fbTrack("AddPaymentInfo", { value: subtotal, currency: "EGP", content_ids: items.map((i) => String(i.productId)), content_type: "product" });
       setStatus("redirecting");
       clearCart();
       window.location.href = result.pay_url;

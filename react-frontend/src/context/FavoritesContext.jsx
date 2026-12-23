@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react";
+import { fbTrack } from "../lib/pixel";
 
 const FavoritesContext = createContext(null);
 const STORAGE_KEY = "styliiiish_favorites";
@@ -26,6 +27,7 @@ export function FavoritesProvider({ children }) {
 
   const toggleFavorite = (id) => {
     const numId = Number(id);
+    if (!favorites.includes(numId)) fbTrack("AddToWishlist", { content_ids: [String(numId)], content_type: "product" });
     setFavorites((prev) =>
       prev.includes(numId) ? prev.filter((f) => f !== numId) : [...prev, numId]
     );

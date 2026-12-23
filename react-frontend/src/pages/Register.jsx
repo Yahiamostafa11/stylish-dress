@@ -4,6 +4,7 @@ import { registerAccount } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import PasswordField from "../components/PasswordField";
+import { fbTrack } from "../lib/pixel";
 
 export default function Register() {
   const { login } = useAuth();
@@ -25,6 +26,7 @@ export default function Register() {
     try {
       const res = await registerAccount(form);
       login(res.token, res.user);
+      fbTrack("CompleteRegistration");
       navigate(redirectTo, { replace: true });
     } catch (err) {
       setError(err.message || t("register.error"));

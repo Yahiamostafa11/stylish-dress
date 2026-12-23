@@ -5,6 +5,7 @@ import { useFavorites } from "../context/FavoritesContext";
 import { useLanguage } from "../context/LanguageContext";
 import DressGlyph from "../components/DressGlyph";
 import { useCurrency, CurrencyButton } from "../context/CurrencyContext";
+import { fbTrack, productParams } from "../lib/pixel";
 
 export default function ProductDetail() {
   const { id } = useParams();
@@ -25,6 +26,7 @@ export default function ProductDetail() {
       .then((data) => {
         if (!cancelled) {
           setProduct(data);
+          if (data) fbTrack("ViewContent", productParams(data.id, data.price, data.name));
           setActiveImage(0);
           setOfferSlug(data?.offers?.[0]?.slug ?? null);
           setStatus("ready");

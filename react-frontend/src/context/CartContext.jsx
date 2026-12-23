@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react";
+import { fbTrack, productParams } from "../lib/pixel";
 
 const CartContext = createContext(null);
 const STORAGE_KEY = "styliiiish_cart";
@@ -26,6 +27,7 @@ export function CartProvider({ children }) {
 
   const addItem = ({ productId, variationId = null, name, image, price, quantity = 1, measurements = null, sizeType = null, unit = null, notes = "" }) => {
     const cartItemId = `${productId}-${Date.now()}`;
+    fbTrack("AddToCart", productParams(productId, (Number(price) || 0) * quantity, name, { num_items: quantity }));
     setItems((prev) => [
       ...prev,
       { cartItemId, productId, variationId, name, image, price, quantity, measurements, sizeType, unit, notes },
