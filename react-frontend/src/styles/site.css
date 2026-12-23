@@ -404,6 +404,7 @@ nav.main a.on{color:var(--rose-600);font-weight:600;border-bottom:2px solid var(
 .cart-qty button{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:#fff;
   cursor:pointer;font-size:15px;line-height:1;color:var(--ink-700)}
 .cart-item-info .field-error{color:var(--rose-600);margin:4px 0 0}
+.btn:disabled{opacity:.5;cursor:not-allowed}
 .cart-qty button:disabled{opacity:.4;cursor:default}
 .cart-qty span{min-width:18px;text-align:center;font-weight:600;font-size:13.5px}
 .cart-remove{background:none;border:0;color:var(--rose-600);font-size:12.5px;font-weight:600;cursor:pointer;
