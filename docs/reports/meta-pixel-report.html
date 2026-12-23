@@ -1,0 +1,81 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>تقرير ربط Meta Pixel — Styliiiish</title>
+<style>
+@page{size:A4;margin:16mm 15mm}
+body{font-family:"Segoe UI",Tahoma,Arial,sans-serif;color:#1d1d1f;font-size:12.5px;line-height:1.75;margin:0}
+.head{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #7a1430;padding-bottom:10px;margin-bottom:18px}
+.brand{font-size:24px;font-weight:800;color:#7a1430;letter-spacing:.5px;direction:ltr}
+.brand small{display:block;font-size:11px;color:#777;font-weight:500;letter-spacing:0}
+.meta{text-align:left;font-size:11px;color:#555;direction:ltr}
+h1{font-size:20px;margin:0 0 4px}
+.sub{color:#666;margin:0 0 16px}
+h2{font-size:15px;color:#7a1430;margin:20px 0 8px;border-right:4px solid #7a1430;padding-right:8px}
+.box{background:#f8f1f3;border:1px solid #ecd3da;border-radius:8px;padding:10px 14px}
+.ok{background:#eef7f0;border-color:#cfe8d5}
+.warn{background:#fff8e6;border-color:#f1dfa8}
+table{width:100%;border-collapse:collapse;margin-top:6px}
+th,td{border:1px solid #e3e3e3;padding:6px 8px;text-align:right;vertical-align:top}
+th{background:#7a1430;color:#fff;font-weight:600}
+tr:nth-child(even) td{background:#fafafa}
+code,.ltr{direction:ltr;unicode-bidi:embed;font-family:Consolas,monospace;background:#f1f1f1;padding:1px 5px;border-radius:4px}
+ol,ul{margin:4px 0;padding-right:20px}
+.foot{margin-top:24px;border-top:1px solid #ddd;padding-top:8px;font-size:10.5px;color:#888;display:flex;justify-content:space-between}
+</style></head><body>
+<div class="head">
+  <div class="brand">ZIJ Tech<small>ZIJ Technologies — Web &amp; E-commerce</small></div>
+  <div class="meta">Client: Styliiiish<br>Site: styliiiish.com<br>Date: 23 Dec 2026</div>
+</div>
+
+<h1>تقرير ربط Meta Pixel بالموقع</h1>
+<p class="sub">موجّه لفريق الإعلانات (الميديا باير) — يوضّح إن البكسل متركّب بالفعل، والأحداث اللي بتتبعت، وإزاي تتأكد منها.</p>
+
+<div class="box ok"><b>الخلاصة:</b> البكسل رقم <span class="ltr">1174407955432554</span> متركّب على الموقع كله من ناحيتنا (ZIJ Tech) ومش محتاج تضيفه تاني يدوي ولا عن طريق أي إضافة.
+لو ضفته تاني الأحداث هتتسجّل مرتين.</div>
+
+<h2>1. بيانات البكسل</h2>
+<table>
+<tr><th style="width:32%">البند</th><th>القيمة</th></tr>
+<tr><td>Pixel / Dataset ID</td><td><span class="ltr">1174407955432554</span></td></tr>
+<tr><td>الدومين</td><td><span class="ltr">styliiiish.com</span></td></tr>
+<tr><td>طريقة التركيب</td><td>كود مباشر داخل الموقع (Browser Pixel) — من غير Google Tag Manager ومن غير Partner Integration</td></tr>
+<tr><td>العملة</td><td><span class="ltr">EGP</span> (جنيه مصري)</td></tr>
+<tr><td>رقم المنتج (content_ids)</td><td>نفس رقم المنتج في WooCommerce = نفس الـ ID في كتالوج فيسبوك، فإعلانات الـ Dynamic / Retargeting بتشتغل مباشرة</td></tr>
+</table>
+
+<h2>2. الأحداث اللي بتتبعت</h2>
+<table>
+<tr><th style="width:22%">الحدث</th><th style="width:38%">بيتبعت إمتى</th><th>البيانات المرسلة</th></tr>
+<tr><td>PageView</td><td>كل صفحة بتتفتح في الموقع</td><td>—</td></tr>
+<tr><td>ViewContent</td><td>فتح صفحة فستان</td><td>content_ids، الاسم، السعر، EGP</td></tr>
+<tr><td>Search</td><td>البحث من شريط البحث</td><td>search_string</td></tr>
+<tr><td>AddToWishlist</td><td>إضافة فستان للمفضلة</td><td>content_ids</td></tr>
+<tr><td>AddToCart</td><td>إضافة فستان للسلة (شراء / إيجار / مقاس مخصوص)</td><td>content_ids، الاسم، القيمة، العدد</td></tr>
+<tr><td>InitiateCheckout</td><td>فتح صفحة إتمام الطلب</td><td>المنتجات، العدد، إجمالي السلة</td></tr>
+<tr><td>AddPaymentInfo</td><td>تأكيد بيانات الطلب والتحويل لصفحة الدفع</td><td>المنتجات، الإجمالي</td></tr>
+<tr><td><b>Purchase</b></td><td>صفحة "تم استلام الطلب" بعد الدفع الناجح فقط</td><td>قيمة الطلب الفعلية، المنتجات، العدد، EGP — مع eventID برقم الطلب علشان الريفريش ما يتحسبش شراء تاني</td></tr>
+<tr><td>CompleteRegistration</td><td>إنشاء حساب جديد</td><td>—</td></tr>
+<tr><td>Contact</td><td>إرسال فورم "تواصل معنا"</td><td>—</td></tr>
+<tr><td>Lead</td><td>عرض فستان للبيع في قسم "بيعي فستانك"</td><td>content_name = sell-dress</td></tr>
+</table>
+<p style="font-size:11.5px;color:#555">الطلبات اللي فشل دفعها أو اتلغت أو لسه مستنية الدفع <b>مش</b> بتتبعت كـ Purchase.</p>
+
+<h2>3. إزاي تتأكد إن البكسل شغال</h2>
+<ol>
+<li>من <b>Events Manager</b> ← اختار البكسل <span class="ltr">1174407955432554</span> ← <b>Test Events</b>.</li>
+<li>اكتب <span class="ltr">https://styliiiish.com</span> واضغط <b>Open website</b>.</li>
+<li>افتح فستان، ضيفه للسلة، وادخل صفحة الدفع — هتلاقي PageView ثم ViewContent ثم AddToCart ثم InitiateCheckout بيظهروا لايف.</li>
+<li>أو نزّل إضافة كروم <b>Meta Pixel Helper</b> وافتح الموقع.</li>
+</ol>
+
+<h2>4. المطلوب من ناحية الإعلانات</h2>
+<ul>
+<li><b>ربط البكسل بحساب الإعلانات:</b> من Business Settings ← Data Sources ← Datasets ← البكسل ← Assign / Connect assets ← اختار Ad Account بتاعك. ده بيتعمل من البيزنس مانجر مش من الموقع.</li>
+<li><b>Aggregated Event Measurement:</b> رتّب الأحداث بالأولوية: Purchase ← InitiateCheckout ← AddToCart ← ViewContent.</li>
+<li><b>Domain Verification (اختياري ومستحسن):</b> ابعتلنا الـ meta-tag من Brand Safety ← Domains ونركّبه.</li>
+<li><b>Conversions API (اختياري ومستحسن لأجهزة iPhone):</b> اعمل Access Token من إعدادات البكسل وسلّمه لنا بشكل آمن (مش في شات عام) ونفعّل الإرسال من السيرفر.</li>
+</ul>
+
+<div class="box warn" style="margin-top:14px"><b>ملاحظة:</b> في بكسل قديم تاني على الموقع (<span class="ltr">1264680378888335</span>) متركّب من إضافة Facebook for WooCommerce. سايبينه زي ما هو علشان ما يأثرش على أي حاجة شغالة.
+البكسل الجديد بيستقبل أحداثه لوحده بالكامل ومش بيتلخبط مع القديم. لو مش محتاجين القديم بلّغونا ونشيله.</div>
+
+<div class="foot"><span>إعداد وتنفيذ: ZIJ Tech</span><span>Styliiiish — Meta Pixel Integration Report</span></div>
+</body></html>
