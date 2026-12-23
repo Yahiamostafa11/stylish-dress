@@ -58,6 +58,10 @@ if (!defined('ABSPATH')) {
     .styliiiish-minimal-main table.shop_table td.product-name{width:auto!important}
     .styliiiish-minimal-main .wc-item-meta li{justify-content:space-between}
     .styliiiish-minimal-main .wc-item-meta li,.styliiiish-minimal-main .wc-item-meta li *{word-break:normal!important;overflow-wrap:normal!important;white-space:nowrap}
+    /* two per row; a long value (condition, notes) takes the whole row and wraps instead of covering its neighbour */
+    .styliiiish-minimal-main .wc-item-meta{display:flex!important;flex-wrap:wrap;gap:4px 18px}
+    .styliiiish-minimal-main .wc-item-meta li{flex:1 1 calc(50% - 9px);min-width:fit-content;box-sizing:border-box;justify-content:flex-start}
+    .styliiiish-minimal-main .wc-item-meta li p{white-space:normal!important;overflow-wrap:anywhere!important}
     .styliiiish-minimal-main .wc-item-meta li strong{font-weight:600;color:#8A7470;white-space:normal}
     .styliiiish-minimal-main .wc-item-meta li p{margin:0!important;display:inline}
     .styliiiish-minimal-main table.shop_table tfoot th{font-size:14px!important;font-weight:600!important;color:#433131!important}

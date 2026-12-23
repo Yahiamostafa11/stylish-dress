@@ -469,6 +469,19 @@ nav.main a.on{color:var(--rose-600);font-weight:600;border-bottom:2px solid var(
   nav.main{gap:16px} nav.main a{font-size:13px}
   .search{flex-basis:200px}
 }
+/* One row needs about 1340px (more with the owner's dashboard button): below that the menu gets its own row. */
+@media (min-width:861px) and (max-width:1360px){
+  .bar{height:auto;flex-wrap:wrap;gap:12px 26px;padding-block:16px 10px}
+  .search{flex:1 1 200px;max-width:420px}
+  .icons{margin-inline-start:auto}
+  nav.main{order:4;flex:1 1 100%;justify-content:center;margin-inline-start:0}
+}
+@media (min-width:1361px) and (max-width:1600px){
+  .bar:has(.dash-chip){height:auto;flex-wrap:wrap;gap:12px 26px;padding-block:16px 10px}
+  .bar:has(.dash-chip) .search{flex:1 1 200px;max-width:420px}
+  .bar:has(.dash-chip) .icons{margin-inline-start:auto}
+  .bar:has(.dash-chip) nav.main{order:4;flex:1 1 100%;justify-content:center;margin-inline-start:0}
+}
 @media (max-width:860px){
   .bar{height:auto;flex-wrap:wrap;gap:14px;padding-block:14px}
   .search{order:3;flex:1 1 100%}
