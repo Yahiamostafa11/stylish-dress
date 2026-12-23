@@ -2,6 +2,24 @@
 // tracking must never break the page. content_ids = WooCommerce product id, same as the Facebook catalog.
 export const META_PIXEL_ID = "1174407955432554";
 
+// Meta's standard loader, run from the bundle (the site CSP blocks inline scripts).
+(function loadPixel(w, d) {
+  if (typeof w === "undefined" || w.fbq) return;
+  const n = (w.fbq = function () {
+    n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments);
+  });
+  if (!w._fbq) w._fbq = n;
+  n.push = n;
+  n.loaded = true;
+  n.version = "2.0";
+  n.queue = [];
+  const t = d.createElement("script");
+  t.async = true;
+  t.src = "https://connect.facebook.net/en_US/fbevents.js";
+  d.head.appendChild(t);
+  w.fbq("init", META_PIXEL_ID);
+})(typeof window !== "undefined" ? window : undefined, typeof document !== "undefined" ? document : undefined);
+
 export function fbTrack(event, params) {
   try {
     if (typeof window !== "undefined" && typeof window.fbq === "function") {
