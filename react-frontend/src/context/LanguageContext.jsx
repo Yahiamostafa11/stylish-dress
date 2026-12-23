@@ -1,28 +1,8 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { translations } from "../i18n/translations";
-import { getGeo } from "../lib/geo";
+import { LANG_KEY, currentLang } from "../lib/lang";
 
 const LanguageContext = createContext(null);
-const LANG_KEY = "styliiiish_lang";
-
-// Arab League member states — IP-detected countries here default to Arabic.
-const ARABIC_COUNTRY_CODES = new Set([
-  "DZ", "BH", "KM", "DJ", "EG", "IQ", "JO", "KW", "LB", "LY",
-  "MR", "MA", "OM", "PS", "QA", "SA", "SO", "SD", "SY", "TN", "AE", "YE",
-]);
-
-function readStoredLang() {
-  try {
-    return localStorage.getItem(LANG_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function detectFromBrowser() {
-  const browserLang = navigator.language || navigator.userLanguage || "";
-  return browserLang.toLowerCase().startsWith("ar") ? "ar" : "en";
-}
 
 export function LanguageProvider({ children }) {
   // ?lang=ar|en (used by the mobile app's WebViews) wins over everything and is remembered.
@@ -36,23 +16,8 @@ export function LanguageProvider({ children }) {
       }
       return fromUrl;
     }
-    return readStoredLang() || "ar";
+    return currentLang();
   });
-
-  useEffect(() => {
-    if (readStoredLang()) return; // manual/previous choice always wins
-
-    let cancelled = false;
-    getGeo().then((data) => {
-      if (cancelled) return;
-      const code = String(data?.country_code || "").toUpperCase();
-      setLangState(code ? (ARABIC_COUNTRY_CODES.has(code) ? "ar" : "en") : detectFromBrowser());
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   useEffect(() => {
     document.documentElement.lang = lang;

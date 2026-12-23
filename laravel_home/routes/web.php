@@ -1149,7 +1149,7 @@ $merchantFeedHandler = function (string $locale = 'ar') use ($localizeProductsCo
         $availability = $availability === 'outofstock' ? 'out of stock' : 'in stock';
 
         $description = trim((string) ($product->post_excerpt ?: $product->post_content));
-        $description = preg_replace('/\s+/u', ' ', trim(strip_tags($description))) ?? '';
+        $description = preg_replace('/\s+/u', ' ', trim(apiStripShortcodes(strip_tags($description)))) ?? '';
         if ($description === '') {
             $description = 'Shop this product on Styliiiish with fast Egypt-wide delivery.';
         }
@@ -5629,6 +5629,15 @@ if (!function_exists('apiProductParagraphs')) {
     }
 }
 
+// Removes WordPress shortcodes ([contact-form] ... pasted into a description). Only names WordPress and its plugins
+// use, so ordinary text in square brackets stays.
+if (!function_exists('apiStripShortcodes')) {
+    function apiStripShortcodes(string $text): string
+    {
+        return (string) preg_replace('/\[\/?(?:contact-form(?:-7)?|contact-field|gallery|caption|embed|audio|video|playlist|products?|woocommerce_\w+|vc_\w+|et_pb_\w+|elementor-template)(?=[\s\/\]])[^\]]*\]/iu', ' ', $text);
+    }
+}
+
 // Plain text from WordPress HTML: strips tags, decodes entities (twice — the data holds some
 // double-encoded ones like "&amp;nbsp;"), turns non-breaking spaces into spaces.
 if (!function_exists('apiCleanText')) {
@@ -5638,6 +5647,7 @@ if (!function_exists('apiCleanText')) {
         for ($i = 0; $i < 2; $i++) {
             $text = html_entity_decode($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         }
+        $text = apiStripShortcodes($text);
         $text = str_replace("\xC2\xA0", ' ', $text);
 
         return trim((string) preg_replace('/[ \t]+/u', ' ', $text));
@@ -6122,6 +6132,7 @@ Route::get('/api/products/{id}', function (Request $request, string $id) use ($a
 require __DIR__ . '/amnahi.php';
 require __DIR__ . '/mobile.php';
 require __DIR__ . '/checkout.php';
+require __DIR__ . '/pages.php';
 require __DIR__ . '/reviews.php';
 require __DIR__ . '/game.php';
 

@@ -89,7 +89,12 @@ export const translations = {
     "product.chooseOffer": "اختاري نوع الطلب",
     "product.startOrder": "اختاري مقاسك وابدأي طلبك",
     "product.detailLoading": "جاري تحميل تفاصيل الفستان...",
-    "product.detailError": "معلش، مش لاقيين الفستان ده",
+    "product.detailError": "حصلت مشكلة في تحميل الفستان. جربي تاني.",
+    "notFound.pageTitle": "الصفحة دي مش موجودة",
+    "notFound.pageBody": "ممكن يكون الرابط قديم أو فيه حرف غلط.",
+    "notFound.productTitle": "مش لاقيين الفستان ده",
+    "notFound.productBody": "ممكن يكون اتباع أو اتشال من الموقع. شوفي باقي الفساتين.",
+    "checkout.alreadyPaid": "طلبك رقم {id} اتدفع خلاص، ومش محتاجة تدفعي تاني.",
 
     // catalog page (shop/rent/marketplace)
     "catalog.searchPlaceholder": "دوّري على فستان بالاسم...",
@@ -896,7 +901,12 @@ export const translations = {
     "product.chooseOffer": "Choose how to order",
     "product.startOrder": "Choose Your Size & Order",
     "product.detailLoading": "Loading dress details...",
-    "product.detailError": "Sorry, we couldn't find that dress",
+    "product.detailError": "We couldn't load this dress. Please try again.",
+    "notFound.pageTitle": "This page doesn't exist",
+    "notFound.pageBody": "The link may be old or mistyped.",
+    "notFound.productTitle": "We couldn't find that dress",
+    "notFound.productBody": "It may have been sold or removed. Have a look at our other dresses.",
+    "checkout.alreadyPaid": "Your order {id} is already paid. You don't need to pay again.",
 
     // catalog page (shop/rent/marketplace)
     "catalog.searchPlaceholder": "Search for a dress by name...",

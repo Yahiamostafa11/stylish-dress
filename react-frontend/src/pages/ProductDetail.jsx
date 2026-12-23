@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { fetchProduct } from "../api/client";
 import { useFavorites } from "../context/FavoritesContext";
 import { useLanguage } from "../context/LanguageContext";
+import NotFound from "./NotFound";
 import DressGlyph from "../components/DressGlyph";
 import { useCurrency, CurrencyButton } from "../context/CurrencyContext";
 import { fbTrack, productParams } from "../lib/pixel";
@@ -32,8 +33,8 @@ export default function ProductDetail() {
           setStatus("ready");
         }
       })
-      .catch(() => {
-        if (!cancelled) setStatus("error");
+      .catch((err) => {
+        if (!cancelled) setStatus(err.status === 404 ? "missing" : "error");
       });
     return () => {
       cancelled = true;
@@ -49,6 +50,7 @@ export default function ProductDetail() {
   if (status === "loading") {
     return <div className="wrap page"><p className="state-msg">{t("product.detailLoading")}</p></div>;
   }
+  if (status === "missing") return <NotFound kind="product" />;
   if (status === "error" || !product) {
     return <div className="wrap page"><p className="state-msg error">{t("product.detailError")}</p></div>;
   }

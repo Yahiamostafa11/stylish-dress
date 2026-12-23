@@ -7,12 +7,13 @@ import { useLanguage } from "../context/LanguageContext";
 import { useAuth } from "../context/AuthContext";
 import { useCurrency, CurrencyButton } from "../context/CurrencyContext";
 import { fbTrack } from "../lib/pixel";
+import { canReuse, fingerprint, savePendingOrder } from "../lib/pendingOrder";
 
 export default function Checkout() {
   const { t, lang } = useLanguage();
   const cur = useCurrency();
   const navigate = useNavigate();
-  const { items, subtotal, clearCart } = useCart();
+  const { items, subtotal, settlePendingOrder } = useCart();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const { user } = useAuth();
 
@@ -25,8 +26,16 @@ export default function Checkout() {
     city: "",
     country: "EG",
   });
-  const [status, setStatus] = useState("idle"); // idle | placing | redirecting | error
+  const [status, setStatus] = useState("idle"); // idle | placing | redirecting | paid | error
   const [error, setError] = useState("");
+  const [paidId, setPaidId] = useState(null);
+
+  // Back button from the payment page can restore this page as it was left: let her use the form again.
+  useEffect(() => {
+    const onShow = (e) => e.persisted && setStatus("idle");
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
 
   // Meta Pixel: once per visit to the checkout page, with what is in the cart.
   const initSent = useRef(false);
@@ -52,6 +61,20 @@ export default function Checkout() {
   const shippingText = !form.state ? t("checkout.shippingPick") : shipping === null ? t("checkout.shippingLater") : shipping === 0 ? t("checkout.shippingFree") : cur.egp(shipping);
 
   const setField = (key, value) => setForm((f) => ({ ...f, [key]: value }));
+
+  if (status === "paid") {
+    return (
+      <div className="wrap page">
+        <div className="page-head">
+          <h1>{t("checkout.title")}</h1>
+          <p className="page-sub" role="status">{t("checkout.alreadyPaid").replace("{id}", paidId)}</p>
+        </div>
+        <div style={{ textAlign: "center" }}>
+          <Link className="btn btn-rose" to="/shop">{t("cart.browseCta")}</Link>
+        </div>
+      </div>
+    );
+  }
 
   if (items.length === 0 && status === "idle") {
     return (
@@ -82,7 +105,7 @@ export default function Checkout() {
     setStatus("placing");
     setError("");
     try {
-      const result = await submitCheckout({
+      const payload = {
         customer: form,
         items: items.map((item) => ({
           product_id: item.productId,
@@ -93,13 +116,27 @@ export default function Checkout() {
           notes: item.notes ?? undefined,
         })),
         display_currency: cur.isForeign ? cur.currency : undefined,
-      });
+      };
+      const sig = fingerprint([payload, total]);
+      const { state, order: last } = await settlePendingOrder();
+      if (state === "paid") {
+        setPaidId(last.id);
+        setStatus("paid");
+        return;
+      }
+      // Same cart and address, order still unpaid: back to that order's payment page.
+      if (state === "open" && canReuse(last, sig)) {
+        setStatus("redirecting");
+        window.location.href = last.payUrl;
+        return;
+      }
+      const result = await submitCheckout(payload);
       if (!result.pay_url) {
         throw new Error("no pay_url");
       }
       fbTrack("AddPaymentInfo", { value: subtotal, currency: "EGP", content_ids: items.map((i) => String(i.productId)), content_type: "product" });
       setStatus("redirecting");
-      clearCart();
+      savePendingOrder({ id: result.order_id, key: result.order_key, payUrl: result.pay_url, sig, cartItemIds: items.map((i) => i.cartItemId) });
       window.location.href = result.pay_url;
     } catch (err) {
       setStatus("error");

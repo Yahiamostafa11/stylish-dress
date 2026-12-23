@@ -35,6 +35,7 @@ import MarketplacePolicy from "./pages/MarketplacePolicy";
 import Faq from "./pages/Faq";
 import Reviews from "./pages/Reviews";
 import Play from "./pages/Play";
+import NotFound from "./pages/NotFound";
 
 export default function App() {
   return (
@@ -74,6 +75,8 @@ export default function App() {
         <Route path="/faq" element={<Faq />} />
         {/* prototype: dress puzzle + studio (not linked yet) */}
         <Route path="/play" element={<Play />} />
+        {/* new page? add its path to $react_routes in hybrid-router.php too, or it is served with status 404 */}
+        <Route path="*" element={<NotFound />} />
       </Routes>
       <Footer />
       <TipsWidget />

@@ -34,6 +34,7 @@ $checkoutCors = function ($response) {
 
 // Every order sends a WhatsApp message to the phone typed in the form, so unlimited orders would mean
 // spam (and cost). Per IP: 5 a minute, 20 an hour. Per phone number: 6 an hour.
+RateLimiter::for('order-status', fn (Request $r) => Limit::perMinute(30)->by('order-status|' . $r->ip()));
 RateLimiter::for('checkout', fn (Request $r) => [
     Limit::perMinute(5)->by('checkout-ip|' . $r->ip()),
     Limit::perHour(20)->by('checkout-ip-h|' . $r->ip()),
@@ -76,6 +77,26 @@ function styShippingFees(): array
 }
 
 Route::get('/api/shipping-fees', fn () => $checkoutCors(response()->json(['data' => (object) styShippingFees()])));
+
+// Was this order paid? The site keeps the cart until it is. The order key (given only to the buyer) is required,
+// and nothing but the state is returned.
+Route::post('/api/order-status', function (Request $request) use ($checkoutCors) {
+    $data = $request->validate([
+        'order_id' => ['required', 'integer', 'min:1'],
+        'order_key' => ['required', 'string', 'max:100'],
+    ]);
+    $row = DB::table('wp_wc_orders as o')
+        ->join('wp_wc_order_operational_data as d', 'd.order_id', '=', 'o.id')
+        ->where('o.id', $data['order_id'])
+        ->first(['o.status', 'd.order_key']);
+    $status = $row && hash_equals((string) $row->order_key, $data['order_key']) ? $row->status : null;
+
+    return $checkoutCors(response()->json(['state' => match ($status) {
+        null, 'trash', 'wc-cancelled', 'wc-checkout-draft' => 'closed',
+        'wc-pending', 'wc-failed' => 'open',
+        default => 'paid',
+    }]));
+})->middleware('throttle:order-status');
 
 Route::options('/api/checkout', function () use ($checkoutCors) {
     return $checkoutCors(response()->json([], 204));

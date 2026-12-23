@@ -1,3 +1,5 @@
+import { currentLang } from "../lib/lang";
+
 const API_BASE = import.meta.env.VITE_API_BASE ?? "http://127.0.0.1:8000/api";
 const TOKEN_KEY = "styliiiish_token";
 
@@ -25,26 +27,18 @@ async function handle(res) {
   return res.json();
 }
 
-function getLang() {
-  try {
-    return localStorage.getItem("styliiiish_lang") || "ar";
-  } catch {
-    return "ar";
-  }
-}
-
 function get(path, { auth = false } = {}) {
   const headers = {};
   if (auth) headers.Authorization = `Bearer ${getToken() ?? ""}`;
   const sep = path.includes("?") ? "&" : "?";
-  return fetch(`${API_BASE}${path}${sep}lang=${getLang()}`, { headers }).then(handle);
+  return fetch(`${API_BASE}${path}${sep}lang=${currentLang()}`, { headers }).then(handle);
 }
 
 function postJson(path, data, { auth = false } = {}) {
   const headers = { "Content-Type": "application/json" };
   if (auth) headers.Authorization = `Bearer ${getToken() ?? ""}`;
   const sep = path.includes("?") ? "&" : "?";
-  return fetch(`${API_BASE}${path}${sep}lang=${getLang()}`, {
+  return fetch(`${API_BASE}${path}${sep}lang=${currentLang()}`, {
     method: "POST",
     headers,
     body: JSON.stringify(data),
@@ -95,7 +89,7 @@ export function fetchCurrencyRates() {
 }
 
 export function fetchCategories() {
-  return get("/categories").then((r) => r.data);
+  return get("/categories").then((r) => r.data.filter((c) => c.count > 0)); // an empty category is a dead end
 }
 
 // ---- visit tracking (fire-and-forget; never blocks or breaks the page) ----
@@ -225,6 +219,11 @@ export function submitReview({ name, message }) {
 // Shipping fee per governorate code, e.g. { EGC: 80 } (WooCommerce's shipping zones).
 export function fetchShippingFees() {
   return get("/shipping-fees").then((r) => r.data);
+}
+
+// "paid" | "open" | "closed" for an order created here (its key proves it is hers).
+export function fetchOrderState(orderId, orderKey) {
+  return postJson("/order-status", { order_id: orderId, order_key: orderKey }).then((r) => r.state);
 }
 
 export function submitCheckout({ customer, items, display_currency }) {

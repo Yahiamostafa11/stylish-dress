@@ -178,6 +178,29 @@ if (preg_match('#^/(ar|en|ara)/wp-content/(.+)$#u', $request_uri, $matches)) {
 // grows equivalents for these.
 $react_dist_dir = __DIR__ . '/react-dist';
 
+// The React shell loads only its own /assets bundle plus Meta's pixel script (connect.facebook.net, for the
+// media buyer). No inline scripts, so an injected <script> will not run. That is what keeps the login token
+// in the browser out of reach. Styles allow inline (React style={...}).
+// Images may come from any https host (product photos / CDNs); API calls go to this site + IP-country lookup.
+define('STY_REACT_CSP', "default-src 'self'; script-src 'self' https://connect.facebook.net; style-src 'self' 'unsafe-inline'; "
+    . "img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://ipapi.co https://www.facebook.com https://connect.facebook.net; "
+    . "frame-src 'none'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; "
+    . "form-action 'self' https://*.paymob.com; upgrade-insecure-requests");
+
+// Dress pages and the sitemap need the database: Laravel answers them (laravel_home/routes/pages.php). A missing
+// dress gets a real 404, and the old /item/{slug} links (Google Shopping feed) move to /product/{id}.
+$sty_page = null;
+if (in_array($path, ['/sitemap_index.xml', '/sitemap.xml'], true)) {
+    $sty_page = 'sitemap';
+} elseif (preg_match('#^(?:/(?:ar|en))?/(?:item|product)/([^/]+)$#u', $path, $m)) {
+    $sty_page = 'product/' . rawurlencode($m[1]);
+}
+if ($sty_page !== null && in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)) {
+    $_SERVER['REQUEST_URI'] = '/api/_page/' . $sty_page;
+    require __DIR__ . '/laravel_home/public/index.php';
+    exit;
+}
+
 // Always-Laravel: JSON API the React app calls, plus feeds no React page can
 // generate (Google Merchant Center polls these directly by URL).
 if (
@@ -391,14 +414,14 @@ if (
 $react_index = $react_dist_dir . '/index.html';
 if (is_file($react_index)) {
     header('Content-Type: text/html; charset=UTF-8');
-    // The React shell loads only its own /assets bundle plus Meta's pixel script (connect.facebook.net, for the
-    // media buyer). No inline scripts, so an injected <script> will not run. That is what keeps the login token
-    // in the browser out of reach. Styles allow inline (React style={...}).
-    // Images may come from any https host (product photos / CDNs); API calls go to this site + IP-country lookup.
-    header("Content-Security-Policy: default-src 'self'; script-src 'self' https://connect.facebook.net; style-src 'self' 'unsafe-inline'; "
-        . "img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://ipapi.co https://www.facebook.com https://connect.facebook.net; "
-        . "frame-src 'none'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; "
-        . "form-action 'self' https://*.paymob.com; upgrade-insecure-requests");
+    // Same paths as react-frontend/src/App.jsx. Anything else shows the site's "not found" page with a real 404.
+    $react_routes = '#^/(?:|shop|rent|marketplace|amnahi(?:/[^/]+)?|sell|about|contact|reviews|wishlist|login|register|forgot-password'
+        . '|confirm-email|account|messages(?:/[^/]+)?|cart|checkout|privacy-policy|terms-conditions|refund-policy|shipping-policy'
+        . '|cookie-policy|marketplace-policy|faq|play|product/[^/]+|order/[^/]+/measurements)$#iu';
+    if (!preg_match($react_routes, $path)) {
+        http_response_code(404);
+    }
+    header('Content-Security-Policy: ' . STY_REACT_CSP);
     readfile($react_index);
     exit;
 }

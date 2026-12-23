@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { fbTrack, productParams } from "../lib/pixel";
+import { forgetPendingOrder, loadPendingOrder, pendingOrderState } from "../lib/pendingOrder";
 
 const CartContext = createContext(null);
 const STORAGE_KEY = "styliiiish_cart";
@@ -63,13 +64,30 @@ export function CartProvider({ children }) {
     commit((prev) => prev.map((item) => (item.cartItemId === cartItemId ? { ...item, quantity: qty } : item)));
   };
 
-  const clearCart = () => commit(() => []);
+  // Looks up the order she was last sent to pay for. Paid: its dresses leave the cart (anything added since stays).
+  const settlePendingOrder = async () => {
+    const order = loadPendingOrder();
+    if (!order) return { state: "none" };
+    const state = await pendingOrderState(order);
+    if (state === "paid") commit((prev) => prev.filter((item) => !order.cartItemIds.includes(item.cartItemId)));
+    if (state === "paid" || state === "closed") forgetPendingOrder();
+    return { state, order };
+  };
+
+  // Back on the site after the payment page: a fresh load, or the browser's Back button (page restored from memory).
+  useEffect(() => {
+    settlePendingOrder();
+    const onShow = (e) => e.persisted && settlePendingOrder();
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once; works on the saved cart, not on this render's
+  }, []);
 
   const count = items.reduce((sum, item) => sum + item.quantity, 0);
   const subtotal = items.reduce((sum, item) => sum + (Number(item.price) || 0) * item.quantity, 0);
 
   return (
-    <CartContext.Provider value={{ items, addItem, removeItem, updateQuantity, clearCart, count, subtotal }}>
+    <CartContext.Provider value={{ items, addItem, removeItem, updateQuantity, settlePendingOrder, count, subtotal }}>
       {children}
     </CartContext.Provider>
   );

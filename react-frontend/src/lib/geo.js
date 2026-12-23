@@ -1,4 +1,4 @@
-// One IP-country lookup per visit, shared by language and currency detection.
+// One IP-country lookup per visit, used for the display currency.
 let geoPromise = null;
 
 export function getGeo() {
